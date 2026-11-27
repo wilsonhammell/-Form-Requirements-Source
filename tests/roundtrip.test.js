@@ -1019,7 +1019,7 @@ describe('border colour', () => {
     box.addToPage(page, { x: 50, y: 600, width: 12, height: 12 });
     box.acroField.getWidgets()[0].getOrCreateAppearanceCharacteristics().setBorderColor(GREY);
 
-    // Each keeps the border it is styled with.
+    // Each but the retired SUBMIT_FAILED keeps the border it is styled with.
     [
       ['FORM_MESSAGE', 740, RED],
       ['VALID_ID', 560, GREY],
@@ -1099,10 +1099,15 @@ describe('border colour', () => {
     }
   });
 
-  it('stays on a check box, a button, a system field, the eSign code and the message boxes', async () => {
+  it('comes off a retired message box, which is an ordinary field', async () => {
+    const out = await exported();
+    expect(widgetOf(out, 'SUBMIT_FAILED').getAppearanceCharacteristics().getBorderColor()).toBeUndefined();
+  });
+
+  it('stays on a check box, a button, a system field, the eSign code and the message strip', async () => {
     const before = await PDFDocument.load(await borderedForm());
     const out = await exported();
-    for (const name of ['VALID_ID', 'eSign_Code', 'SUBMIT_FAILED', 'FORM_MESSAGE']) {
+    for (const name of ['VALID_ID', 'eSign_Code', 'FORM_MESSAGE']) {
       expect(widgetOf(out, name).getAppearanceCharacteristics().getBorderColor()).toEqual(
         widgetOf(before, name).getAppearanceCharacteristics().getBorderColor()
       );

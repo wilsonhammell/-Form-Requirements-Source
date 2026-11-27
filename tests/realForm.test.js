@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
-import { MESSAGE_BOXES, RETIRED_MESSAGE_BOXES } from '../src/core/systemFields.js';
+import { MESSAGE_BOXES } from '../src/core/systemFields.js';
 import { isEsignField } from '../src/core/specialFields.js';
 import { exportPdf } from '../src/core/pdfExport.js';
 import { importPdf, inherited } from '../src/core/pdfImport.js';
@@ -136,7 +136,6 @@ const SYSTEM_NAMES = new Set(SYSTEM_FIELDS.map((f) => f.identifier));
 const keepsBorder = (name) =>
   SYSTEM_NAMES.has(name) ||
   !!MESSAGE_BOXES[name] ||
-  RETIRED_MESSAGE_BOXES.includes(name) ||
   isEsignField(name);
 
 function withoutBorderColour(ctx, mk) {

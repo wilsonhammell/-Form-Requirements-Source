@@ -43,7 +43,6 @@ import { BUTTON_STYLE, buildButtonIndex } from './signingButtons.js';
 import {
   MESSAGE_BOXES,
   OWNED_VALUE_FIELDS,
-  RETIRED_MESSAGE_BOXES,
   ownedValue,
 } from './systemFields.js';
 import { isEsignField } from './specialFields.js';
@@ -324,8 +323,7 @@ function withoutStroke(provider) {
 // required one, which needs the width and not a colour, see applyBorderWidth.
 // The colour comes off /MK and everything else there stays. Check boxes and
 // radios keep theirs, often being the box itself, and so do buttons. So does a
-// system field, the eSign pair and the message boxes, old and new, whose
-// border is part of how they look.
+// system field and the eSign pair, whose border is part of how they look.
 //
 // A widget that loses its colour is redrawn, since its stored appearance has
 // the box in it and, without NeedAppearances, would show until edited. A list
@@ -370,7 +368,6 @@ function keepsBorder(name, systemNames) {
   return (
     systemNames.has(name) ||
     !!MESSAGE_BOXES[name] ||
-    RETIRED_MESSAGE_BOXES.includes(name) ||
     isEsignField(name)
   );
 }

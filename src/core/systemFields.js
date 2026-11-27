@@ -51,10 +51,6 @@ export const MESSAGE_BOXES = {
   DNA_REQ: { color: RED, widthRatio: 0.92, band: 'page' },
 };
 
-// The four boxes FORM_MESSAGE replaced. Older forms still carry them, drawn
-// with a red or green border that export leaves alone, see dropBorderColours.
-export const RETIRED_MESSAGE_BOXES = ['SUBMIT_SUCCESS', 'SUBMIT_FAILED', 'VALIDATE_REQ', 'eSIGN_FAILED'];
-
 function messageBoxRect(box, [x0, y0, x1, y1]) {
   const width = (x1 - x0) * box.widthRatio;
   const x = x0 + (x1 - x0 - width) / 2;
