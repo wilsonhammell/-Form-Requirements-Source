@@ -40,7 +40,13 @@ import {
   DEFAULT_FONT,
 } from './schema.js';
 import { BUTTON_STYLE, buildButtonIndex } from './signingButtons.js';
-import { MESSAGE_BOXES, OWNED_VALUE_FIELDS, ownedValue } from './systemFields.js';
+import {
+  MESSAGE_BOXES,
+  OWNED_VALUE_FIELDS,
+  RETIRED_MESSAGE_BOXES,
+  ownedValue,
+} from './systemFields.js';
+import { isEsignField } from './specialFields.js';
 import { embedRequirements } from './pdfEmbed.js';
 import { daMatchesFont, replaceDaFont } from './defaultAppearance.js';
 import { stripComments } from './pdfComments.js';
@@ -85,6 +91,7 @@ export async function exportPdf({
   // A button's caption and action come from the list rather than the field, the
   // same way a system field's type does.
   const buttonIndex = buildButtonIndex(buttons);
+  const systemNames = new Set(systemFields.map((f) => String(f?.identifier ?? f).trim()));
   const groups = groupByName(fields, pages.length, buttonIndex, warnings);
   const existing = indexExistingFields(form, buttonIndex);
   const fontsByFamily = await embedTextFonts(pdfDoc, groups);
@@ -135,7 +142,7 @@ export async function exportPdf({
   // field that is no longer scripted loses the one it had.
   const scripts = generatedFieldScripts(
     [...groups].map(([name, group]) => [name, group.type]),
-    new Set(systemFields.map((f) => String(f?.identifier ?? f).trim())),
+    systemNames,
     fields
   );
   applyFormats(form, groups, scripts);
@@ -155,7 +162,7 @@ export async function exportPdf({
   // The filler sets it again on every form it fills, which is why Main also
   // runs from the open action, see installOpenAction.
   form.acroForm.dict.delete(PDFName.of('NeedAppearances'));
-  await dropBorderColours(pdfDoc, groups, fontsByFamily, warnings);
+  await dropBorderColours(pdfDoc, groups, fontsByFamily, systemNames, warnings);
   drawOwnedAppearances(form, groups, fontsByFamily);
 
   mergeSingleWidgetFields(pdfDoc, new Set(groups.keys()));
@@ -316,14 +323,15 @@ function withoutStroke(provider) {
 // Text and choice fields show no border, only Acrobat's red outline on a
 // required one, which needs the width and not a colour, see applyBorderWidth.
 // The colour comes off /MK and everything else there stays. Check boxes and
-// radios keep theirs, often being the box itself, and so do buttons and the
-// message boxes, which are drawn with one.
+// radios keep theirs, often being the box itself, and so do buttons. So does a
+// system field, the eSign pair and the message boxes, old and new, whose
+// border is part of how they look.
 //
 // A widget that loses its colour is redrawn, since its stored appearance has
 // the box in it and, without NeedAppearances, would show until edited. A list
 // box is not otherwise modelled, so it is found on the form rather than in
 // groups.
-async function dropBorderColours(pdfDoc, groups, fontsByFamily, warnings) {
+async function dropBorderColours(pdfDoc, groups, fontsByFamily, systemNames, warnings) {
   const form = pdfDoc.getForm();
   const ownedNames = new Set(OWNED_VALUE_FIELDS.map((f) => f.identifier));
 
@@ -333,7 +341,7 @@ async function dropBorderColours(pdfDoc, groups, fontsByFamily, warnings) {
     const listBox = field instanceof PDFOptionList;
     if (!listBox && !['text', 'dropdown'].includes(group?.type)) continue;
     if (!listBox && typeOf(field) !== group.type) continue;
-    if (MESSAGE_BOXES[name]) continue;
+    if (keepsBorder(name, systemNames)) continue;
 
     const changed = field.acroField.getWidgets().filter(dropBorderColour);
     // An owned value is redrawn with every widget anyway.
@@ -356,6 +364,15 @@ async function dropBorderColours(pdfDoc, groups, fontsByFamily, warnings) {
       warnings.push(`Could not redraw "${name}" without its border: ${err.message}`);
     }
   }
+}
+
+function keepsBorder(name, systemNames) {
+  return (
+    systemNames.has(name) ||
+    !!MESSAGE_BOXES[name] ||
+    RETIRED_MESSAGE_BOXES.includes(name) ||
+    isEsignField(name)
+  );
 }
 
 function dropBorderColour(widget) {

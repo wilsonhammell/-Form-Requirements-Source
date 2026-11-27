@@ -1019,9 +1019,17 @@ describe('border colour', () => {
     box.addToPage(page, { x: 50, y: 600, width: 12, height: 12 });
     box.acroField.getWidgets()[0].getOrCreateAppearanceCharacteristics().setBorderColor(GREY);
 
-    const message = form.createTextField('FORM_MESSAGE');
-    message.addToPage(page, { x: 50, y: 740, width: 500, height: 34, borderWidth: 1, borderColor: rgb(...RED) });
-    message.acroField.getWidgets()[0].getOrCreateAppearanceCharacteristics().setBorderColor(RED);
+    // Each keeps the border it is styled with.
+    [
+      ['FORM_MESSAGE', 740, RED],
+      ['VALID_ID', 560, GREY],
+      ['eSign_Code', 530, [0, 0, 0]],
+      ['SUBMIT_FAILED', 500, RED],
+    ].forEach(([name, y, colour]) => {
+      const field = form.createTextField(name);
+      field.addToPage(page, { x: 50, y, width: 300, height: 20, borderWidth: 1, borderColor: rgb(...colour) });
+      field.acroField.getWidgets()[0].getOrCreateAppearanceCharacteristics().setBorderColor(colour);
+    });
 
     form.updateFieldAppearances(helvetica);
     return doc.save();
@@ -1035,7 +1043,8 @@ describe('border colour', () => {
       createField({ name: 'PrintButton', type: 'button', page: 0, rect: { x: 400, y: 60, width: 120, height: 24 } }),
     ];
     const buttons = [{ identifier: 'PrintButton', caption: 'Print Form', width: 120, height: 24, script: '' }];
-    const { pdfBytes, warnings } = await exportPdf({ originalBytes, fields, buttons });
+    const systemFields = [{ identifier: 'VALID_ID' }, { identifier: 'FORM_MESSAGE' }];
+    const { pdfBytes, warnings } = await exportPdf({ originalBytes, fields, buttons, systemFields });
     expect(warnings).toEqual([]);
     return PDFDocument.load(pdfBytes);
   }
@@ -1090,8 +1099,14 @@ describe('border colour', () => {
     }
   });
 
-  it('stays on a check box, a button and the message strip', async () => {
+  it('stays on a check box, a button, a system field, the eSign code and the message boxes', async () => {
+    const before = await PDFDocument.load(await borderedForm());
     const out = await exported();
+    for (const name of ['VALID_ID', 'eSign_Code', 'SUBMIT_FAILED', 'FORM_MESSAGE']) {
+      expect(widgetOf(out, name).getAppearanceCharacteristics().getBorderColor()).toEqual(
+        widgetOf(before, name).getAppearanceCharacteristics().getBorderColor()
+      );
+    }
     expect(widgetOf(out, 'AGREE').getAppearanceCharacteristics().getBorderColor()).toEqual(GREY);
     expect(widgetOf(out, 'PrintButton').getAppearanceCharacteristics().getBorderColor()).toEqual([0, 0, 0]);
     expect(widgetOf(out, 'PrintButton').getBorderStyle().getWidth()).toBe(1);

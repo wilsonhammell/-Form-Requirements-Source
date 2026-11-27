@@ -14,7 +14,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
-import { MESSAGE_BOXES } from '../src/core/systemFields.js';
+import { MESSAGE_BOXES, RETIRED_MESSAGE_BOXES } from '../src/core/systemFields.js';
+import { isEsignField } from '../src/core/specialFields.js';
 import { exportPdf } from '../src/core/pdfExport.js';
 import { importPdf, inherited } from '../src/core/pdfImport.js';
 import { buildDbIndex, normalizeDbFields } from '../src/core/dbFields.js';
@@ -90,7 +91,7 @@ function snapshot(doc) {
         // see dropBorderColours.
         appearanceCharacteristics: !mk
           ? ''
-          : BORDERLESS.includes(String(inherited(ctx, dict, 'FT'))) && !MESSAGE_BOXES[field.getName()]
+          : BORDERLESS.includes(String(inherited(ctx, dict, 'FT'))) && !keepsBorder(field.getName())
             ? withoutBorderColour(ctx, mk)
             : mk.toString(),
         borderColour: mk?.get(PDFName.of('BC'))?.toString() ?? null,
@@ -125,6 +126,18 @@ function snapshot(doc) {
 }
 
 const BORDERLESS = ['/Tx', '/Ch'];
+
+// The system field list as the app loads it, so system fields are exported the
+// way the app exports them.
+const SYSTEM_FIELDS = JSON.parse(fs.readFileSync('public/systemFields.json', 'utf8'));
+const SYSTEM_NAMES = new Set(SYSTEM_FIELDS.map((f) => f.identifier));
+
+// Fields whose border is part of their styling, see dropBorderColours.
+const keepsBorder = (name) =>
+  SYSTEM_NAMES.has(name) ||
+  !!MESSAGE_BOXES[name] ||
+  RETIRED_MESSAGE_BOXES.includes(name) ||
+  isEsignField(name);
 
 function withoutBorderColour(ctx, mk) {
   const copy = mk.clone(ctx);
@@ -186,6 +199,7 @@ describeForm('%s', (file) => {
     const { pdfBytes } = await exportPdf({
       originalBytes,
       fields: imported.fields,
+      systemFields: SYSTEM_FIELDS,
       meta: { config: imported.config },
     });
     after = snapshot(await PDFDocument.load(pdfBytes));
@@ -221,11 +235,11 @@ describeForm('%s', (file) => {
     });
   }
 
-  it('shows no border colour on a text or choice field, outside the message boxes', () => {
+  it('shows no border colour on a text or choice field, outside those styled with one', () => {
     const coloured = [];
     const stroked = [];
     for (const [name, rows] of after) {
-      if (MESSAGE_BOXES[name]) continue;
+      if (keepsBorder(name)) continue;
       for (const row of rows.filter((r) => BORDERLESS.includes(r.type))) {
         if (row.borderColour) coloured.push(name);
         // Only a widget that lost a colour is redrawn, so one that never had
