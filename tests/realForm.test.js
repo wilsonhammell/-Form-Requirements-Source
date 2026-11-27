@@ -13,7 +13,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PDFDocument, PDFName, PDFDict, PDFArray } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { MESSAGE_BOXES } from '../src/core/systemFields.js';
 import { exportPdf } from '../src/core/pdfExport.js';
 import { importPdf, inherited } from '../src/core/pdfImport.js';
 import { buildDbIndex, normalizeDbFields } from '../src/core/dbFields.js';
@@ -85,7 +86,15 @@ function snapshot(doc) {
           normal instanceof PDFDict
             ? normal.keys().map((k) => k.toString()).sort().join(',')
             : '',
-        appearanceCharacteristics: mk ? mk.toString() : '',
+        // Less a text or choice field's border colour, which export removes,
+        // see dropBorderColours.
+        appearanceCharacteristics: !mk
+          ? ''
+          : BORDERLESS.includes(String(inherited(ctx, dict, 'FT'))) && !MESSAGE_BOXES[field.getName()]
+            ? withoutBorderColour(ctx, mk)
+            : mk.toString(),
+        borderColour: mk?.get(PDFName.of('BC'))?.toString() ?? null,
+        strokes: normal instanceof PDFRawStream ? strokesIn(normal) : [],
         // Less a text field's width, which export sets, see applyBorderWidth.
         borderStyle: !bs
           ? ''
@@ -113,6 +122,24 @@ function snapshot(doc) {
     );
   }
   return out;
+}
+
+const BORDERLESS = ['/Tx', '/Ch'];
+
+function withoutBorderColour(ctx, mk) {
+  const copy = mk.clone(ctx);
+  copy.delete(PDFName.of('BC'));
+  return copy.toString();
+}
+
+// The stroking operators in an appearance, a border being the only thing a
+// field's own appearance strokes.
+function strokesIn(stream) {
+  return Buffer.from(decodePDFRawStream(stream).decode())
+    .toString('latin1')
+    .split(/\r?\n|\r/)
+    .map((line) => line.trim().split(/\s+/).pop())
+    .filter((op) => ['S', 's', 'B', 'B*', 'b', 'b*'].includes(op));
 }
 
 function withoutWidth(ctx, bs) {
@@ -193,6 +220,33 @@ describeForm('%s', (file) => {
       expect(changed).toEqual([]);
     });
   }
+
+  it('shows no border colour on a text or choice field, outside the message boxes', () => {
+    const coloured = [];
+    const stroked = [];
+    for (const [name, rows] of after) {
+      if (MESSAGE_BOXES[name]) continue;
+      for (const row of rows.filter((r) => BORDERLESS.includes(r.type))) {
+        if (row.borderColour) coloured.push(name);
+        // Only a widget that lost a colour is redrawn, so one that never had
+        // one keeps whatever it was drawn with.
+        const had = (before.get(name) ?? []).some((r) => r.borderColour);
+        if (had && row.strokes.length > 0) stroked.push(name);
+      }
+    }
+    expect(coloured).toEqual([]);
+    expect(stroked).toEqual([]);
+  });
+
+  it('keeps the border colour of every check box, radio and button', () => {
+    const changed = [];
+    for (const [name, rows] of before) {
+      const theirs = (after.get(name) ?? []).filter((r) => r.type === '/Btn').map((r) => r.borderColour).sort();
+      const mine = rows.filter((r) => r.type === '/Btn').map((r) => r.borderColour).sort();
+      if (JSON.stringify(mine) !== JSON.stringify(theirs)) changed.push(name);
+    }
+    expect(changed).toEqual([]);
+  });
 
   it('warns plainly that the two scripts are replaced', () => {
     // Blunt on purpose. Telling which lines are bespoke and which are an older

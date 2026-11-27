@@ -21,6 +21,12 @@ import {
   PDFRadioGroup,
   PDFDropdown,
   PDFButton,
+  PDFOptionList,
+  PDFOperator,
+  PDFOperatorNames,
+  defaultTextFieldAppearanceProvider,
+  defaultDropdownAppearanceProvider,
+  defaultOptionListAppearanceProvider,
   degrees,
   setFontAndSize,
   setFillingColor,
@@ -149,6 +155,7 @@ export async function exportPdf({
   // The filler sets it again on every form it fills, which is why Main also
   // runs from the open action, see installOpenAction.
   form.acroForm.dict.delete(PDFName.of('NeedAppearances'));
+  await dropBorderColours(pdfDoc, groups, fontsByFamily, warnings);
   drawOwnedAppearances(form, groups, fontsByFamily);
 
   mergeSingleWidgetFields(pdfDoc, new Set(groups.keys()));
@@ -271,14 +278,111 @@ function drawOwnedAppearances(form, groups, fontsByFamily) {
     const font = fontsByFamily.get(group.type === 'button' ? DEFAULT_FONT.family : group.font.family);
     if (!field || typeOf(field) !== group.type || !font) continue;
 
-    const dicts = [field.acroField.dict, ...field.acroField.getWidgets().map((w) => w.dict)];
-    const kept = dicts.map((dict) => dict.get(PDFName.of('DA')));
-    field.updateAppearances(font);
-    dicts.forEach((dict, index) => {
-      if (kept[index]) dict.set(PDFName.of('DA'), kept[index]);
-      else dict.delete(PDFName.of('DA'));
-    });
+    keepingDa(field, field.acroField.getWidgets(), () =>
+      group.type === 'button'
+        ? field.updateAppearances(font)
+        : field.updateAppearances(font, withoutStroke(defaultTextFieldAppearanceProvider))
+    );
   }
+}
+
+// pdf-lib rewrites /DA as it draws, so the field's and each widget's are put
+// back as they were.
+function keepingDa(field, widgets, draw) {
+  const dicts = [field.acroField.dict, ...widgets.map((w) => w.dict)];
+  const kept = dicts.map((dict) => dict.get(PDFName.of('DA')));
+  draw();
+  dicts.forEach((dict, index) => {
+    if (kept[index]) dict.set(PDFName.of('DA'), kept[index]);
+    else dict.delete(PDFName.of('DA'));
+  });
+}
+
+// pdf-lib fills and strokes a field with a background and a border width even
+// when it has no border colour, which draws the border in black. Filling alone
+// is what the viewer would draw.
+function withoutStroke(provider) {
+  const strip = (ap) =>
+    Array.isArray(ap)
+      ? ap.map((op) =>
+          op?.name === PDFOperatorNames.FillNonZeroAndStroke
+            ? PDFOperator.of(PDFOperatorNames.FillNonZero)
+            : op
+        )
+      : Object.fromEntries(Object.entries(ap).map(([key, value]) => [key, strip(value)]));
+  return (field, widget, font) => strip(provider(field, widget, font));
+}
+
+// Text and choice fields show no border, only Acrobat's red outline on a
+// required one, which needs the width and not a colour, see applyBorderWidth.
+// The colour comes off /MK and everything else there stays. Check boxes and
+// radios keep theirs, often being the box itself, and so do buttons and the
+// message boxes, which are drawn with one.
+//
+// A widget that loses its colour is redrawn, since its stored appearance has
+// the box in it and, without NeedAppearances, would show until edited. A list
+// box is not otherwise modelled, so it is found on the form rather than in
+// groups.
+async function dropBorderColours(pdfDoc, groups, fontsByFamily, warnings) {
+  const form = pdfDoc.getForm();
+  const ownedNames = new Set(OWNED_VALUE_FIELDS.map((f) => f.identifier));
+
+  for (const field of form.getFields()) {
+    const name = field.getName();
+    const group = groups.get(name);
+    const listBox = field instanceof PDFOptionList;
+    if (!listBox && !['text', 'dropdown'].includes(group?.type)) continue;
+    if (!listBox && typeOf(field) !== group.type) continue;
+    if (MESSAGE_BOXES[name]) continue;
+
+    const changed = field.acroField.getWidgets().filter(dropBorderColour);
+    // An owned value is redrawn with every widget anyway.
+    if (changed.length === 0 || ownedNames.has(name)) continue;
+
+    const provider = withoutStroke(
+      listBox
+        ? defaultOptionListAppearanceProvider
+        : group.type === 'dropdown'
+          ? defaultDropdownAppearanceProvider
+          : defaultTextFieldAppearanceProvider
+    );
+    try {
+      for (const widget of changed) {
+        const font = await widgetFont(pdfDoc, fontsByFamily, group, widget);
+        keepingDa(field, [widget], () => field.updateWidgetAppearance(widget, font, provider));
+      }
+    } catch (err) {
+      // A value the standard font cannot encode is the one way this throws.
+      warnings.push(`Could not redraw "${name}" without its border: ${err.message}`);
+    }
+  }
+}
+
+function dropBorderColour(widget) {
+  const mk = widget.dict.lookupMaybe(PDFName.of('MK'), PDFDict);
+  if (!mk?.has(PDFName.of('BC'))) return false;
+  mk.delete(PDFName.of('BC'));
+  return true;
+}
+
+// The placement's own font, found by its rect since the widgets are not in
+// placement order, see alignWidgets. A list box has no placement and takes
+// the default.
+async function widgetFont(pdfDoc, fontsByFamily, group, widget) {
+  const r = widget.getRectangle();
+  const placement = group?.rects.find(
+    ({ rect }) =>
+      Math.abs(rect.x - r.x) < 0.01 &&
+      Math.abs(rect.y - r.y) < 0.01 &&
+      Math.abs(rect.width - r.width) < 0.01 &&
+      Math.abs(rect.height - r.height) < 0.01
+  );
+  const family = (placement ?? group)?.font.family ?? DEFAULT_FONT.family;
+  if (!fontsByFamily.has(family)) {
+    fontsByFamily.set(family, await pdfDoc.embedFont(family));
+    registerFontResources(pdfDoc, fontsByFamily);
+  }
+  return fontsByFamily.get(family);
 }
 
 // OnBlur and Mouse Down are always ours, so nothing to write clears them. A

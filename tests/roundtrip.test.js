@@ -504,7 +504,8 @@ describe('the exported PDF as an AcroForm', () => {
     const page = source.addPage([612, 792]);
     const field = source.getForm().createTextField('CUSTNAME');
     field.setText('Acme Industrial Supply');
-    field.addToPage(page, { x: 100, y: 650, width: 220, height: 18 });
+    // No border colour, which would be taken off and the field redrawn.
+    field.addToPage(page, { x: 100, y: 650, width: 220, height: 18, borderColor: undefined });
     const originalBytes = await source.save();
     const before = await PDFDocument.load(originalBytes);
     const drawn = appearanceOf(before, before.getForm().getTextField('CUSTNAME').acroField.getWidgets()[0]);
@@ -978,6 +979,123 @@ describe('submission buttons', () => {
     });
     const out = await PDFDocument.load(pdfBytes);
     expect(out.getForm().getFields().map((f) => f.getName())).toContain('SomeOtherButton');
+  });
+});
+
+describe('border colour', () => {
+  const GREY = [0.6, 0.6, 0.6];
+  const RED = [1, 0, 0];
+
+  // A form as Acrobat or the cleaner leaves it: a grey Thin border on the text
+  // field and the dropdown, each drawn into the stored appearance, a check box
+  // and the message strip with a border of their own.
+  async function borderedForm() {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([612, 792]);
+    const form = doc.getForm();
+    const helvetica = await doc.embedFont(StandardFonts.Helvetica);
+    const thinGrey = (field) => {
+      for (const widget of field.acroField.getWidgets()) {
+        widget.getOrCreateAppearanceCharacteristics().setBorderColor(GREY);
+        widget.getOrCreateAppearanceCharacteristics().setBackgroundColor([1]);
+        widget.getOrCreateBorderStyle().setWidth(1);
+      }
+    };
+
+    const text = form.createTextField('CUSTNAME');
+    text.addToPage(page, { x: 50, y: 700, width: 150, height: 20, borderWidth: 1, borderColor: rgb(0.6, 0.6, 0.6) });
+    text.setText('Jane Smith');
+    text.setFontSize(10);
+    text.setAlignment(1);
+    thinGrey(text);
+
+    const combo = form.createDropdown('BUSTYPE');
+    combo.addOptions(['SOLE', 'PARTNER']);
+    combo.addToPage(page, { x: 50, y: 650, width: 150, height: 20, borderWidth: 1, borderColor: rgb(0.6, 0.6, 0.6) });
+    combo.select('PARTNER');
+    thinGrey(combo);
+
+    const box = form.createCheckBox('AGREE');
+    box.addToPage(page, { x: 50, y: 600, width: 12, height: 12 });
+    box.acroField.getWidgets()[0].getOrCreateAppearanceCharacteristics().setBorderColor(GREY);
+
+    const message = form.createTextField('FORM_MESSAGE');
+    message.addToPage(page, { x: 50, y: 740, width: 500, height: 34, borderWidth: 1, borderColor: rgb(...RED) });
+    message.acroField.getWidgets()[0].getOrCreateAppearanceCharacteristics().setBorderColor(RED);
+
+    form.updateFieldAppearances(helvetica);
+    return doc.save();
+  }
+
+  async function exported() {
+    const originalBytes = await borderedForm();
+    const imported = await importPdf(originalBytes, dbIndex);
+    const fields = [
+      ...imported.fields,
+      createField({ name: 'PrintButton', type: 'button', page: 0, rect: { x: 400, y: 60, width: 120, height: 24 } }),
+    ];
+    const buttons = [{ identifier: 'PrintButton', caption: 'Print Form', width: 120, height: 24, script: '' }];
+    const { pdfBytes, warnings } = await exportPdf({ originalBytes, fields, buttons });
+    expect(warnings).toEqual([]);
+    return PDFDocument.load(pdfBytes);
+  }
+
+  const widgetOf = (doc, name) => doc.getForm().getField(name).acroField.getWidgets()[0];
+  // Every path painting operator that strokes, and the stroking colours.
+  const strokes = (content) =>
+    content
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/).pop())
+      .filter((op) => ['S', 's', 'B', 'B*', 'b', 'b*', 'G', 'RG', 'K'].includes(op));
+
+  it('comes off a text field, which keeps its Medium width and background', async () => {
+    const out = await exported();
+    const widget = widgetOf(out, 'CUSTNAME');
+    const look = widget.getAppearanceCharacteristics();
+    expect(look.getBorderColor()).toBeUndefined();
+    expect(look.getBackgroundColor()).toEqual([1]);
+    expect(widget.getBorderStyle().getWidth()).toBe(2);
+  });
+
+  it('comes off a dropdown', async () => {
+    const out = await exported();
+    expect(widgetOf(out, 'BUSTYPE').getAppearanceCharacteristics().getBorderColor()).toBeUndefined();
+  });
+
+  it('is redrawn out of the stored appearance, keeping value, font and alignment', async () => {
+    const before = await PDFDocument.load(await borderedForm());
+    for (const name of ['CUSTNAME', 'BUSTYPE']) {
+      expect(strokes(appearanceOf(before, widgetOf(before, name)))).not.toEqual([]);
+    }
+
+    const out = await exported();
+    const text = appearanceOf(out, widgetOf(out, 'CUSTNAME'));
+    expect(strokes(text)).toEqual([]);
+    expect(text).toContain(shown('Jane Smith'));
+    expect(text).toMatch(/\/\S+ 10 Tf/);
+    expect(out.getForm().getTextField('CUSTNAME').getAlignment()).toBe(1);
+
+    const combo = appearanceOf(out, widgetOf(out, 'BUSTYPE'));
+    expect(strokes(combo)).toEqual([]);
+    expect(combo).toContain(shown('PARTNER'));
+    expect(out.getForm().getDropdown('BUSTYPE').getSelected()).toEqual(['PARTNER']);
+  });
+
+  it('keeps the /DA the field arrived with', async () => {
+    const before = await PDFDocument.load(await borderedForm());
+    const out = await exported();
+    for (const name of ['CUSTNAME', 'BUSTYPE']) {
+      const da = (doc) => widgetOf(doc, name).dict.get(PDFName.of('DA')) ?? doc.getForm().getField(name).acroField.dict.get(PDFName.of('DA'));
+      expect(da(out)?.toString()).toBe(da(before)?.toString());
+    }
+  });
+
+  it('stays on a check box, a button and the message strip', async () => {
+    const out = await exported();
+    expect(widgetOf(out, 'AGREE').getAppearanceCharacteristics().getBorderColor()).toEqual(GREY);
+    expect(widgetOf(out, 'PrintButton').getAppearanceCharacteristics().getBorderColor()).toEqual([0, 0, 0]);
+    expect(widgetOf(out, 'PrintButton').getBorderStyle().getWidth()).toBe(1);
+    expect(widgetOf(out, 'FORM_MESSAGE').getAppearanceCharacteristics().getBorderColor()).toEqual(RED);
   });
 });
 
@@ -1517,8 +1635,8 @@ describe('preserving what the tool does not model', () => {
   });
 
   it('keeps a custom border style on a field it only moves', async () => {
-    // Border colour and style are not modelled, so unlike font above, they
-    // survive a move. The width is always Medium.
+    // Border style is not modelled, so unlike font above, it survives a move.
+    // The width is always Medium and a text field never has a colour.
     const base = await PDFDocument.create();
     const page = base.addPage([612, 792]);
     const text = base.getForm().createTextField('CUSTNAME');
@@ -1541,7 +1659,7 @@ describe('preserving what the tool does not model', () => {
     const outWidget = field.acroField.getWidgets()[0];
     expect(outWidget.getOrCreateBorderStyle().getWidth()).toBe(2);
     expect(outWidget.getOrCreateBorderStyle().dict.get(PDFName.of('S'))).toBe(PDFName.of('D'));
-    expect(outWidget.getOrCreateAppearanceCharacteristics().getBorderColor()).toEqual([1, 0, 0]);
+    expect(outWidget.getOrCreateAppearanceCharacteristics().getBorderColor()).toBeUndefined();
   });
 
   it('gives a drawn field a Medium border, so a required one stands out', async () => {
