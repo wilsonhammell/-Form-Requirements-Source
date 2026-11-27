@@ -233,23 +233,6 @@ export function removeEsignFields(fields) {
   return fields.filter((f) => !names.includes(f.name.trim()));
 }
 
-const ESIGN_CLUSTER = [ESIGN_ANCHOR, ...ESIGN_PARTS.map((p) => p.name)];
-
-export function isEsignCluster(name) {
-  return ESIGN_CLUSTER.includes(name.trim());
-}
-
-// Dragging any one of the button, label or code box drags the other two, all
-// but the one under the pointer, which the drag has already moved. A delta
-// rather than a re-layout, so the gaps between them stay as they were.
-export function moveEsignCluster(fields, dx, dy, draggedId = null) {
-  if (dx === 0 && dy === 0) return fields;
-  return fields.map((f) =>
-    f.id !== draggedId && isEsignCluster(f.name)
-      ? { ...f, rect: { ...f.rect, x: f.rect.x + dx, y: f.rect.y + dy } }
-      : f
-  );
-}
 
 // Removing a field can empty its row, and an empty row in the middle is a gap
 // the loops would walk straight into. Rows after it shift down to close it.

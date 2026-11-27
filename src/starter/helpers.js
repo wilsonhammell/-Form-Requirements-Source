@@ -101,15 +101,28 @@ function anyRowHas(part) {
     return false;
 }
 
+// A hidden field cannot be filled, so it is never counted. On an org form row 1
+// opens with no name picked and its signature hidden, and Phone Auth still
+// checks row 1.
+function isShownOnScreen(field) {
+    return field.display !== display.hidden && field.display !== display.noView;
+}
+
 // An array is a check box group, every box highlighted and counted as one error.
 function flagError(fieldName) {
     var names = typeof fieldName === "string" ? [fieldName] : fieldName;
+    var shown = false;
 
     for (var i = 0; i < names.length; i++) {
         var field = getSafeField(names[i]);
-        if (field) {
+        if (field && isShownOnScreen(field)) {
             field.required = true;
+            shown = true;
         }
+    }
+
+    if (!shown) {
+        return;
     }
 
     var errorCountField = getSafeField("ERRORS_FOUND");
@@ -599,7 +612,50 @@ function runBaseSaveValidationOnly()
         }
     }
 
+    flagDuplicateSigners();
+
     CustomSaveValidation();
+}
+
+// The export value rather than the label, so two signers who share a name are
+// still two signers. A Person form's items carry the DNA signer number, an Org
+// form's the whole NAMES_MDAS entry.
+function getSelectedExport(fieldName) {
+    var field = getSafeField(fieldName);
+
+    if (!field || field.currentValueIndices === -1) {
+        return "";
+    }
+
+    return String(field.getItemAt(field.currentValueIndices, true));
+}
+
+// One signer picked on more than one row. Every row holding the repeat is
+// flagged, not only the later ones. Blank rows share an export value with the
+// primary, so they are skipped by label before the values are compared.
+function flagDuplicateSigners() {
+    var rowsByValue = {};
+
+    for (var i = 1; i <= MAX_SIGNERS_ON_FORM; i++) {
+        if (!rowHas(i, "name")) continue;
+
+        var nameField = "Member" + i + "Name";
+        if (getSelectedText(nameField) === "") continue;
+
+        var key = "v" + getSelectedExport(nameField);
+        if (!rowsByValue[key]) {
+            rowsByValue[key] = [];
+        }
+        rowsByValue[key].push(nameField);
+    }
+
+    for (var k in rowsByValue) {
+        if (rowsByValue[k].length > 1) {
+            for (var j = 0; j < rowsByValue[k].length; j++) {
+                flagError(rowsByValue[k][j]);
+            }
+        }
+    }
 }
 
 function showValidationResult()
@@ -1113,11 +1169,13 @@ function submitForProcessing() {
 }
 
 
-function submitPrintOnly() {
-    CURRENT_AUTH_TYPE = "PRINT";
+// Validates, locks every field and hides every button. Shared by print and
+// save, which differ only in what runs after.
+function lockForOutput(authType) {
+    CURRENT_AUTH_TYPE = authType;
 
     if (!SaveValidation()) {
-        return;
+        return false;
     }
 
     CustomBeforeSubmit();
@@ -1135,11 +1193,30 @@ function submitPrintOnly() {
 
     setFileOpticsButtonsState(false, true);
 
-    // The print button is not a FileOptics one, so the call above does not
-    // reach it. It has to hide itself, and before the print rather than after,
-    // or it appears on the paper copy. Every form that predates this code did
-    // exactly this.
+    // Print and save are not FileOptics buttons, so the call above does not
+    // reach them. They are hidden before the print or save rather than after,
+    // or they appear on the copy. Every form that predates this code did
+    // exactly this for print.
     setFieldState("PrintButton", false, true);
+    setFieldState("SaveButton", false, true);
+
+    return true;
+}
+
+function submitPrintOnly() {
+    if (!lockForOutput("PRINT")) {
+        return;
+    }
 
     this.print();
+}
+
+// SaveAs is on the menu items Reader lets an ordinary script run, so this opens
+// the Save As dialog without a trusted function.
+function submitSaveOnly() {
+    if (!lockForOutput("SAVE")) {
+        return;
+    }
+
+    app.execMenuItem("SaveAs");
 }

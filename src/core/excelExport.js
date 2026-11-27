@@ -407,7 +407,6 @@ export function buildRequirementsWorkbook({
     edgedRow(written, index % 2 ? INK.band : undefined);
   };
 
-  const tableTop = at;
   const pageStart = new Map();
   const imageByPage = new Map(pageImages.map((image) => [image.page, image]));
 
@@ -418,8 +417,12 @@ export function buildRequirementsWorkbook({
     byPage.get(row.page).push(row);
   }
 
+  // Every page in order, including one with no rows, so its picture gets a
+  // place of its own instead of falling back to the top of the table.
+  const pages = [...new Set([...byPage.keys(), ...imageByPage.keys()])].sort((a, b) => a - b);
+
   let index = 0;
-  for (const page of [...byPage.keys()].sort((a, b) => a - b)) {
+  for (const page of pages) {
     const start = at;
     pageStart.set(page, start);
     const image = imageByPage.get(page);
@@ -427,7 +430,7 @@ export function buildRequirementsWorkbook({
     // each other.
     const scale = image ? BAND_WIDTH_PX / image.width : 0;
 
-    for (const row of byPage.get(page)) {
+    for (const row of byPage.get(page) ?? []) {
       if (image) {
         // PDF user space counts up from the bottom, so this measures down from
         // the page top.
@@ -440,11 +443,15 @@ export function buildRequirementsWorkbook({
       else writeFieldRow(row, index);
       index += 1;
     }
+
+    // The block is at least as tall as its picture, so the next page's picture
+    // starts below this one rather than over its lower half.
+    if (image) at = Math.max(at, start + Math.ceil((image.height * scale) / ROW_HEIGHT_PX));
   }
 
   for (const image of pageImages) {
     const id = book.addImage({ buffer: image.data, extension: 'png' });
-    const top = pageStart.get(image.page) ?? tableTop;
+    const top = pageStart.get(image.page);
     // Sized in points it was wider than the five columns and covered the table.
     const scale = BAND_WIDTH_PX / image.width;
     sheet.addImage(id, {

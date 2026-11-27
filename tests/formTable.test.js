@@ -78,6 +78,7 @@ describe('the forms workbook', () => {
       RemoteESignButton: true,
       PhoneAuthButton: false,
       DigitalSignatureButton: true,
+      PrintButton: false,
     });
     expect(notes).toEqual([]);
   });
@@ -106,8 +107,33 @@ describe('the forms workbook', () => {
     ]);
   });
 
-  it('does not take a print button away for Print Only NO', () => {
+  it('takes the print button away for Print Only NO', () => {
     const { buttons } = prefillFromRow({ row: 2, values: { formName: 'x', PrintButton: 'No' } });
-    expect(buttons).toEqual({});
+    expect(buttons).toEqual({ PrintButton: false });
+  });
+
+  it('reads Save Only as the save button, on or off', async () => {
+    const bytes = await workbookBytes({
+      Forms: [
+        ['NEW FORM NAME', 'Print Only', 'Save Only'],
+        ['Saved', 'NO', 'YES'],
+        ['Not saved', 'NO', 'NO'],
+      ],
+    });
+    const [sheet] = await readFormTable(bytes);
+    expect(sheet.titles.SaveButton).toBe('Save Only');
+    expect(prefillFromRow(sheet.rows[0]).buttons).toEqual({ PrintButton: false, SaveButton: true });
+    expect(prefillFromRow(sheet.rows[1]).buttons).toEqual({ PrintButton: false, SaveButton: false });
+  });
+
+  it('skips a sheet that lists forms by name and nothing else it reads', async () => {
+    const bytes = await workbookBytes({
+      'Roadblocks&Enhancements': [
+        ['New Form Name', 'Issue/Concern', 'Description'],
+        ['Bill Payment Trace', 'Needs a second signer', ''],
+      ],
+      Forms: [['NEW FORM NAME', 'Phone Auth'], ['Bill Payment Trace', 'YES']],
+    });
+    expect((await readFormTable(bytes)).map((s) => s.name)).toEqual(['Forms']);
   });
 });

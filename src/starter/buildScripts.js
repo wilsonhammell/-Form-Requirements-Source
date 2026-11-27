@@ -128,7 +128,7 @@ function CustomAfterLoad() {
 }
 
 // Runs when a submit or print button is clicked, once validation has passed.
-// CURRENT_AUTH_TYPE says which: PHONE, ESIGN, DIGITAL, SUBMIT or PRINT.
+// CURRENT_AUTH_TYPE says which: PHONE, ESIGN, DIGITAL, SUBMIT, PRINT or SAVE.
 function CustomBeforeSubmit() {
 }
 
@@ -284,8 +284,8 @@ export function buildConfigBlock({
   const combined = hasCombinedJoint(fields);
 
   const placed = new Set(fields.map((f) => f.name.trim()));
-  // Print is a submission button but not a FileOptics one, so it is shown and
-  // hidden on its own rather than with the set.
+  // Print and save are submission buttons but not FileOptics ones, so they are
+  // shown and hidden on their own rather than with the set.
   const fileOpticsButtons = buttons
     .filter((b) => b.fileOptics && placed.has(b.identifier))
     .map((b) => str(b.identifier));
@@ -336,7 +336,7 @@ export function buildConfigBlock({
 // this says whether the form carries them at all.
 var HAS_ESIGN_FIELDS = ${hasEsignFields(fields)};
 
-// The buttons shown and hidden as a set. Print is not one, it never goes to
+// The buttons shown and hidden as a set. Print and save are not, they never go to
 // FileOptics.
 var FILEOPTICS_BUTTON_FIELDS = ${list(fileOpticsButtons)};
 

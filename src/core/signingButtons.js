@@ -35,7 +35,7 @@ export const BUTTON_STYLE = {
 // script is JavaScript this repo maintains.
 //
 // fileOptics says whether the button belongs in FILEOPTICS_BUTTON_FIELDS, the
-// set the starter code shows and hides together. Print never goes to FileOptics.
+// set the starter code shows and hides together. Print and save never go to FileOptics.
 export const SIGNING_BUTTONS = [
   {
     identifier: 'PhoneAuthButton',
@@ -65,6 +65,7 @@ export const SIGNING_BUTTONS = [
     fileOptics: true,
     script: 'submitForProcessing();',
   },
+  { identifier: 'SaveButton', caption: 'Save Form', fileOptics: false, script: 'submitSaveOnly();' },
 ];
 
 const SLOT = { gap: 8, margin: 6, top: 50 };

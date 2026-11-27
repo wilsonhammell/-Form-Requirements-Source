@@ -29,6 +29,7 @@ const COLUMNS = [
   { key: 'DigitalSignatureButton', match: (h) => h.startsWith('in branch esign') },
   { key: 'RemoteESignButton', match: (h) => h.startsWith('remote esign') },
   { key: 'PrintButton', match: (h) => h.startsWith('print only') },
+  { key: 'SaveButton', match: (h) => h.startsWith('save only') },
   { key: 'SubmitForProcessingButton', match: (h) => h.startsWith('submit for processing') },
 ];
 
@@ -40,9 +41,8 @@ const BUTTON_KEYS = [
   'RemoteESignButton',
   'PrintButton',
   'SubmitForProcessingButton',
+  'SaveButton',
 ];
-// Print Only NO means the form is signed, not that it has no print button.
-const ADD_ONLY = new Set(['PrintButton']);
 
 // Far enough down to get past a title row or two.
 const HEADER_SEARCH_ROWS = 10;
@@ -79,7 +79,9 @@ function findHeader(sheet) {
         }
       }
     }
-    if (columns.formName) return { row: r, columns, titles };
+    // A form name alone is a list of issues by form, like Roadblocks or
+    // Outstanding, not a sheet of requirements.
+    if (columns.formName && Object.keys(columns).length > 1) return { row: r, columns, titles };
   }
   return null;
 }
@@ -159,7 +161,7 @@ export function prefillFromRow(row, titles = {}) {
     const text = row.values[key];
     const value = yesNo(text);
     if (value === undefined) skip(key, text);
-    else if (value === true || (value === false && !ADD_ONLY.has(key))) buttons[key] = value;
+    else if (value !== null) buttons[key] = value;
   }
 
   return { config, buttons, notes };

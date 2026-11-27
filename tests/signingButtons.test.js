@@ -58,13 +58,14 @@ describe('the button list', () => {
 });
 
 describe('the shipped list', () => {
-  it('carries the five submission channels', () => {
+  it('carries the six submission channels', () => {
     expect(signingButtons().map((b) => b.identifier)).toEqual([
       'PhoneAuthButton',
       'DigitalSignatureButton',
       'RemoteESignButton',
       'PrintButton',
       'SubmitForProcessingButton',
+      'SaveButton',
     ]);
   });
 
@@ -75,6 +76,7 @@ describe('the shipped list', () => {
       'Remote eSign',
       'Print Form',
       'Submit for Processing',
+      'Save Form',
     ]);
   });
 
@@ -106,12 +108,13 @@ describe('the shipped list', () => {
       'submitRemoteESign();',
       'submitPrintOnly();',
       'submitForProcessing();',
+      'submitSaveOnly();',
     ]);
   });
 
-  it('marks Print as the one that is not a FileOptics button', () => {
-    // FILEOPTICS_BUTTON_FIELDS is shown and hidden as a set, and printing never
-    // goes to FileOptics, which is why both example forms list only three.
+  it('marks Print and Save as the ones that are not FileOptics buttons', () => {
+    // FILEOPTICS_BUTTON_FIELDS is shown and hidden as a set, and printing and
+    // saving never go to FileOptics, which is why both example forms list only three.
     expect(signingButtons().filter((b) => b.fileOptics).map((b) => b.identifier)).toEqual([
       'PhoneAuthButton',
       'DigitalSignatureButton',
@@ -119,6 +122,7 @@ describe('the shipped list', () => {
       'SubmitForProcessingButton',
     ]);
     expect(signingButtons().find((b) => b.identifier === 'PrintButton').fileOptics).toBe(false);
+    expect(signingButtons().find((b) => b.identifier === 'SaveButton').fileOptics).toBe(false);
   });
 
   it('makes Submit for Processing wide enough for its caption, as K_DCR had it', () => {

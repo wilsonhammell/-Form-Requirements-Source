@@ -329,6 +329,7 @@ describe('the metadata block', () => {
       postProcessing: true,
       adminQueue: false,
       supportServices: true,
+      notes: ' Replaces the 2019 version.\nCheck with Lending. ',
     });
     const valueOf = (label) => sheet.getRow(rowOf(label)).getCell(7).value;
 
@@ -342,6 +343,7 @@ describe('the metadata block', () => {
     expect(valueOf('Post Processing Req’d')).toBe('Yes');
     expect(valueOf('Admin Q Req’d')).toBe('No');
     expect(valueOf('Support Services Q Req’d')).toBe('Yes');
+    expect(valueOf('Notes')).toBe('Replaces the 2019 version.\nCheck with Lending.');
   });
 
   it('lists the product codes above the membership type', async () => {
@@ -507,6 +509,31 @@ describe('lining the rows up with the picture', () => {
     for (let i = 1; i < rowsOut.length; i += 1) {
       expect(rowsOut[i]).toBeGreaterThan(rowsOut[i - 1]);
     }
+  });
+
+  it('gives a page with no rows its own place, in page order', async () => {
+    const fields = [
+      createField({ name: 'ONE', page: 0, rect: { x: 50, y: 740, width: 100, height: 18 } }),
+      createField({ name: 'THREE', page: 2, rect: { x: 50, y: 740, width: 100, height: 18 } }),
+    ];
+    const pages = [0, 1, 2].map((p) => ({ ...page, page: p }));
+    const { sheet } = await read(await build(fields, pages));
+    const tops = sheet.getImages().map((image) => image.range.tl.nativeRow);
+    expect(new Set(tops).size).toBe(3);
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+  });
+
+  it('never lets one picture run into the next', async () => {
+    // The last field sits halfway down, so the block would end there.
+    const fields = [
+      createField({ name: 'ONE', page: 0, rect: { x: 50, y: 400, width: 100, height: 18 } }),
+      createField({ name: 'TWO', page: 1, rect: { x: 50, y: 740, width: 100, height: 18 } }),
+    ];
+    const pages = [0, 1].map((p) => ({ ...page, page: p }));
+    const { sheet } = await read(await build(fields, pages));
+    const [first, second] = sheet.getImages().map((image) => image.range);
+    const firstRows = Math.ceil(first.ext.height / 20);
+    expect(second.tl.nativeRow - first.tl.nativeRow).toBeGreaterThanOrEqual(firstRows);
   });
 
   it('falls back to consecutive rows with no picture to line up against', async () => {

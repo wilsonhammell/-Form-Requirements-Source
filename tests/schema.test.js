@@ -572,6 +572,7 @@ describe('form config', () => {
       supportServices: true,
       formType: 'combined',
       productCodes: ['M101', 'RSP'],
+      notes: 'Replaces the 2019 version.\nCheck with Lending.',
     };
     const doc = serializeDocument([createField({ name: 'CUSTNAME' })], { config });
     expect(doc.config).toEqual(config);

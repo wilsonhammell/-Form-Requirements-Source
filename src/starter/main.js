@@ -16,8 +16,8 @@
 // beside it, so this says whether the form carries them at all.
 var HAS_ESIGN_FIELDS = false;
 
-// The submission buttons placed on the form. PrintButton is not one of these,
-// it never goes to FileOptics.
+// The submission buttons placed on the form. PrintButton and SaveButton are not,
+// they never go to FileOptics.
 var FILEOPTICS_BUTTON_FIELDS = [
     "PhoneAuthButton",
     "RemoteESignButton",
@@ -82,7 +82,7 @@ function CustomAfterLoad() {
 }
 
 // Runs when a submit or print button is clicked, once validation has passed.
-// CURRENT_AUTH_TYPE says which: PHONE, ESIGN, DIGITAL, SUBMIT or PRINT.
+// CURRENT_AUTH_TYPE says which: PHONE, ESIGN, DIGITAL, SUBMIT, PRINT or SAVE.
 function CustomBeforeSubmit() {
 }
 

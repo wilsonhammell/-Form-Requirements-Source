@@ -24,8 +24,6 @@ import {
   addEsignFields,
   completeEsignPair,
   removeEsignFields,
-  moveEsignCluster,
-  ESIGN_ANCHOR,
   MAX_SIGNER_ROWS,
   MAX_JOINT_ROWS,
   COMBINED_JOINT_NAME,
@@ -431,44 +429,6 @@ describe('the Remote eSign cluster', () => {
     const byName = Object.fromEntries(addEsignFields([], BUTTON).map((f) => [f.name, f]));
     expect(byName.eSignLBL.editable).toBe(false);
     expect(byName.eSign_Code.editable).toBe(true);
-  });
-
-  it('moves with the button, by the same delta', () => {
-    const placed = addEsignFields([], BUTTON);
-    const before = placed.map((f) => ({ ...f.rect }));
-    const after = moveEsignCluster(placed, 40, -25);
-    after.forEach((f, i) => {
-      expect(f.rect.x).toBe(before[i].x + 40);
-      expect(f.rect.y).toBe(before[i].y - 25);
-    });
-  });
-
-  it('keeps a nudge, since it moves by delta rather than relaying out', () => {
-    let placed = addEsignFields([], BUTTON);
-    placed = placed.map((f) =>
-      f.name === 'eSign_Code' ? { ...f, rect: { ...f.rect, y: f.rect.y + 7 } } : f
-    );
-    const nudged = placed.find((f) => f.name === 'eSign_Code').rect.y;
-    const after = moveEsignCluster(placed, 10, 0);
-    expect(after.find((f) => f.name === 'eSign_Code').rect.y).toBe(nudged);
-  });
-
-  it('moves the button and the other part when one part is dragged', () => {
-    const placed = [...place(ESIGN_ANCHOR), ...addEsignFields([], BUTTON)];
-    const label = placed.find((f) => f.name === 'eSignLBL');
-    const before = placed.map((f) => ({ ...f.rect }));
-    const after = moveEsignCluster(placed, 15, 5, label.id);
-    after.forEach((f, i) => {
-      const shift = f.id === label.id ? 0 : 1;
-      expect(f.rect.x).toBe(before[i].x + 15 * shift);
-      expect(f.rect.y).toBe(before[i].y + 5 * shift);
-    });
-  });
-
-  it('leaves everything else where it is', () => {
-    const others = place('CUSTNAME', 'Member1Name');
-    const moved = moveEsignCluster([...others, ...addEsignFields([], BUTTON)], 30, 30);
-    expect(moved.slice(0, 2).map((f) => f.rect)).toEqual(others.map((f) => f.rect));
   });
 
   it('goes away together', () => {

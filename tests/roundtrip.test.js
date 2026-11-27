@@ -266,6 +266,7 @@ describe('export then reopen', () => {
       supportServices: false,
       formType: 'org',
       productCodes: ['K_CON001', 'K_CON002'],
+      notes: 'Org members only.\nReviewed by Compliance.',
     };
     const { pdfBytes } = await exportPdf({
       originalBytes,
@@ -290,6 +291,7 @@ describe('export then reopen', () => {
       supportServices: true,
       formType: 'combined',
       productCodes: ['K_PADQR'],
+      notes: '',
     };
 
     const first = await exportPdf({ originalBytes, fields: sampleFields(), meta: { config } });

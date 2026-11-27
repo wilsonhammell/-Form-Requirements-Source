@@ -48,6 +48,7 @@ export const DEFAULT_CONFIG = {
   supportServices: false,
   formType: 'person',
   productCodes: [],
+  notes: '',
 };
 
 // These are pasted, so a spreadsheet column's newlines and tabs count as
@@ -84,6 +85,7 @@ export function createConfig(partial = {}) {
     productCodes: Array.isArray(partial?.productCodes)
       ? parseProductCodes(partial.productCodes.join(','))
       : parseProductCodes(partial?.productCodes),
+    notes: text('notes'),
   };
 }
 

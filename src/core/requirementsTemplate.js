@@ -10,7 +10,7 @@
 
 import { DATE_PATTERN } from './fieldFormat.js';
 
-// Rows 2 to 11 of every sheet. Every one is filled from Config, named here by
+// Rows 2 to 12 of every sheet. Every one is filled from Config, named here by
 // the entry it reads, so nothing in this block is guessed. A filled in guess
 // would be taken for a checked fact.
 export const METADATA_ROWS = [
@@ -24,6 +24,7 @@ export const METADATA_ROWS = [
   { label: 'Form Menu Group(s)', from: 'formMenuGroups' },
   { label: 'Product Codes', from: 'productCodes' },
   { label: 'Membership Type', from: 'formType', note: 'Person, Organization or Combined' },
+  { label: 'Notes', from: 'notes' },
 ];
 
 // Keyed by the button that offers the channel, so a form gets the sections it

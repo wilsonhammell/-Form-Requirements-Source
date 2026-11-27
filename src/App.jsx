@@ -20,6 +20,7 @@ import {
   hasButton,
   addButton,
   removeButton,
+  buttonSlotRect,
 } from './core/signingButtons.js';
 import {
   loadSystemFields,
@@ -47,9 +48,14 @@ import {
   ESIGN_ANCHOR,
   addEsignFields,
   removeEsignFields,
-  moveEsignCluster,
-  isEsignCluster,
 } from './core/specialFields.js';
+import {
+  isButtonRowField,
+  buttonRowPage,
+  buttonRowOrigin,
+  packButtonRow,
+  moveButtonRow,
+} from './core/buttonRow.js';
 import {
   createField,
   reconcileField,
@@ -674,18 +680,15 @@ export default function App() {
         (current) => {
           const field = current.find((f) => f.id === id);
           const moved = current.map((f) => (f.id === id ? { ...f, rect } : f));
-          // The label and code box sit against the Remote eSign button, so dragging
-          // any of the three drags all three. Resizing the label or code box is
-          // still its own, only the button's left or top edge carries the rest.
-          if (!field || !isEsignCluster(field.name)) return moved;
-          const resized = rect.width !== field.rect.width || rect.height !== field.rect.height;
-          if (resized && field.name.trim() !== ESIGN_ANCHOR) return moved;
-          return moveEsignCluster(moved, rect.x - field.rect.x, rect.y - field.rect.y, id);
+          // The buttons and the eSign label and code box are one row, none of
+          // them resizable, so dragging any piece drags the row.
+          if (!field || !isButtonRowField(field.name, buttonIndex)) return moved;
+          return moveButtonRow(moved, buttonIndex, field.page, rect.x - field.rect.x, rect.y - field.rect.y, id);
         },
         { merge: gesture ? `rect:${gesture}` : null, within: Infinity }
       );
     },
-    [setFields]
+    [setFields, buttons, buttonIndex]
   );
 
   const deleteField = useCallback(
@@ -708,10 +711,13 @@ export default function App() {
         if (renumbered.length > 0) {
           say([`Rows renumbered: ${renumbered.map((r) => `${r.from} to ${r.to}`).join(', ')}.`]);
         }
-        return left;
+        // A piece of the button row going closes the gap it leaves, from where
+        // the row started.
+        if (!isButtonRowField(field.name, buttonIndex)) return left;
+        return packButtonRow(left, buttons, field.page, buttonRowOrigin(current, buttons, field.page));
       });
     },
-    [systemIndex, say, setFields]
+    [systemIndex, say, setFields, buttons, buttonIndex]
   );
 
   const duplicateField = useCallback(
@@ -971,11 +977,13 @@ export default function App() {
     (name) => {
       setFields((current) => {
         const anchor = current.find((f) => f.name.trim() === ESIGN_ANCHOR);
-        return addSpecialField(current, name, pageBox, pageIndex, anchor?.rect ?? null);
+        const next = addSpecialField(current, name, pageBox, pageIndex, anchor?.rect ?? null);
+        // A label or code box put back takes its place in the button row.
+        return anchor && isEsignField(name) ? packButtonRow(next, buttons, anchor.page) : next;
       });
       showScope(isEsignField(name) ? 'submission' : 'signers');
     },
-    [pageBox, pageIndex, showScope, setFields]
+    [pageBox, pageIndex, showScope, setFields, buttons]
   );
 
   // Rows land stacked and out of the way, since only the artwork knows where
@@ -987,16 +995,25 @@ export default function App() {
 
   const withButton = useCallback(
     (current, entry, on) => {
-      const next = on
-        ? addButton(current, entry, buttons, pageBox, pageIndex)
+      // A new button joins the row where it already is, on its page, and the
+      // row packs again from where it started so no gap is left either way.
+      const rowPage = buttonRowPage(current, buttons);
+      const page = rowPage ?? pageIndex;
+      const first = buttonSlotRect(buttons[0], buttons, pageBox);
+      const origin =
+        rowPage === null
+          ? { x: first.x, cy: first.y + first.height / 2 }
+          : buttonRowOrigin(current, buttons, rowPage);
+      let next = on
+        ? addButton(current, entry, buttons, pageBox, page)
         : removeButton(current, entry.identifier);
       // The label and code box are part of the Remote eSign channel, so they
       // come and go with its button.
-      if (entry.identifier !== ESIGN_ANCHOR) return next;
-      const button = next.find((f) => f.name.trim() === ESIGN_ANCHOR);
-      return on && button
-        ? addEsignFields(next, button.rect, button.page)
-        : removeEsignFields(next);
+      if (entry.identifier === ESIGN_ANCHOR) {
+        const button = next.find((f) => f.name.trim() === ESIGN_ANCHOR);
+        next = on && button ? addEsignFields(next, button.rect, button.page) : removeEsignFields(next);
+      }
+      return packButtonRow(next, buttons, page, origin);
     },
     [buttons, pageBox, pageIndex]
   );

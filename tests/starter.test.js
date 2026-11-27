@@ -326,6 +326,55 @@ describe('the Person eSigner list', () => {
   });
 });
 
+// flagError against stub fields, display given per field name.
+function flagErrors(shown, calls) {
+  const factory = new Function(
+    '__display',
+    '__calls',
+    `var display = { visible: 0, hidden: 1, noPrint: 2, noView: 3 };
+     var __fields = { ERRORS_FOUND: { value: 0 } };
+     ${helperScript()}
+     getSafeField = function (n) {
+       if (!__fields[n]) { __fields[n] = { display: __display[n], required: false }; }
+       return __fields[n];
+     };
+     for (var i = 0; i < __calls.length; i++) { flagError(__calls[i]); }
+     var required = [];
+     for (var k in __fields) { if (__fields[k].required) { required.push(k); } }
+     return { count: __fields.ERRORS_FOUND.value, required: required };`
+  );
+  return factory(shown, calls);
+}
+
+describe('flagError', () => {
+  it('counts and highlights a visible field', () => {
+    expect(flagErrors({ A: 0 }, ['A'])).toEqual({ count: 1, required: ['A'] });
+  });
+
+  it('ignores a hidden field, so the count matches what is red', () => {
+    expect(flagErrors({ Member1Name: 0, Member1Signature: 1 }, ['Member1Name', 'Member1Signature'])).toEqual({
+      count: 1,
+      required: ['Member1Name'],
+    });
+  });
+
+  it('ignores a field hidden on screen but printed', () => {
+    expect(flagErrors({ A: 3 }, ['A'])).toEqual({ count: 0, required: [] });
+  });
+
+  it('still flags a field that shows on screen but does not print', () => {
+    expect(flagErrors({ A: 2 }, ['A'])).toEqual({ count: 1, required: ['A'] });
+  });
+
+  it('counts a group once when any box is visible, highlighting only those', () => {
+    expect(flagErrors({ A: 0, B: 1 }, [['A', 'B']])).toEqual({ count: 1, required: ['A'] });
+  });
+
+  it('skips a group whose boxes are all hidden', () => {
+    expect(flagErrors({ A: 1, B: 1 }, [['A', 'B']])).toEqual({ count: 0, required: [] });
+  });
+});
+
 // validateManualSignatures is the only manual check on the Phone Auth path.
 function manualSignatureErrors({ rows, selected = {}, values = {}, includeDates = true }) {
   const factory = new Function(
@@ -395,6 +444,86 @@ describe('manual signature validation', () => {
     expect(manualSignatureErrors({ rows: named(1), includeDates: false })).toEqual([
       'Member1Signature',
     ]);
+  });
+});
+
+// picked maps a name dropdown to [label, export value].
+function duplicateSignerErrors({ rows, picked = {} }) {
+  const factory = new Function(
+    'SIGNER_ROWS',
+    'MAX_SIGNERS_ON_FORM',
+    '__picked',
+    '__flagged',
+    `${helperScript()}
+     getSelectedText = function (n) { return __picked[n] ? __picked[n][0] : ''; };
+     getSelectedExport = function (n) { return __picked[n] ? String(__picked[n][1]) : ''; };
+     flagError = function (n) { __flagged.push(n); };
+     flagDuplicateSigners();
+     return __flagged;`
+  );
+  return factory(rows, rows.length, picked, []);
+}
+
+describe('duplicate signer check', () => {
+  it('passes when every row has a different signer', () => {
+    const flagged = duplicateSignerErrors({
+      rows: named(3),
+      picked: { Member1Name: ['Peter', 0], Member2Name: ['Beth', 1], Member3Name: ['Sam', 2] },
+    });
+    expect(flagged).toEqual([]);
+  });
+
+  it('flags every row holding the same signer', () => {
+    const flagged = duplicateSignerErrors({
+      rows: named(4),
+      picked: {
+        Member1Name: ['Beth', 1],
+        Member2Name: ['Beth', 1],
+        Member3Name: ['Beth', 1],
+        Member4Name: ['Sam', 2],
+      },
+    });
+    expect(flagged).toEqual(['Member1Name', 'Member2Name', 'Member3Name']);
+  });
+
+  it('flags each clash separately', () => {
+    const flagged = duplicateSignerErrors({
+      rows: named(4),
+      picked: {
+        Member1Name: ['Beth', 1],
+        Member2Name: ['Sam', 2],
+        Member3Name: ['Beth', 1],
+        Member4Name: ['Sam', 2],
+      },
+    });
+    expect(flagged).toEqual(['Member1Name', 'Member3Name', 'Member2Name', 'Member4Name']);
+  });
+
+  it('ignores blank rows, which share the primary export value', () => {
+    const flagged = duplicateSignerErrors({
+      rows: named(3),
+      picked: { Member1Name: ['Peter', 0], Member2Name: ['', 0], Member3Name: ['', 0] },
+    });
+    expect(flagged).toEqual([]);
+  });
+
+  it('treats two signers with the same name as different people', () => {
+    const flagged = duplicateSignerErrors({
+      rows: named(2),
+      picked: { Member1Name: ['John Smith', 1], Member2Name: ['John Smith', 2] },
+    });
+    expect(flagged).toEqual([]);
+  });
+
+  it('skips rows with no name dropdown', () => {
+    const flagged = duplicateSignerErrors({
+      rows: [
+        { name: true, signature: true, signDate: true },
+        { name: false, signature: true, signDate: true },
+      ],
+      picked: { Member1Name: ['Beth', 1], Member2Name: ['Beth', 1] },
+    });
+    expect(flagged).toEqual([]);
   });
 });
 
@@ -535,27 +664,36 @@ describe('joint data', () => {
   });
 });
 
-describe('printing', () => {
+describe('printing and saving', () => {
   const helpers = helperScript();
-  const printOnly = helpers.slice(
-    helpers.indexOf('function submitPrintOnly'),
-    helpers.indexOf('function submitPrintOnly') + 1200
-  );
+  const fn = (name) => {
+    const start = helpers.indexOf(`function ${name}(`);
+    return helpers.slice(start, helpers.indexOf('\n}\n', start) + 2);
+  };
+  const lock = fn('lockForOutput');
+  const printOnly = fn('submitPrintOnly');
+  const saveOnly = fn('submitSaveOnly');
 
-  it('hides the print button before printing, not after', () => {
+  it('hides the print and save buttons', () => {
     // setFileOpticsButtonsState walks FILEOPTICS_BUTTON_FIELDS, which excludes
-    // PrintButton on purpose, so nothing else hides it. Left visible it prints
-    // onto the paper copy. Every form predating this code hid it first.
-    const hide = printOnly.indexOf('setFieldState("PrintButton", false, true)');
-    expect(hide).toBeGreaterThan(-1);
-    expect(hide).toBeLessThan(printOnly.indexOf('this.print()'));
+    // both on purpose, so nothing else hides them. Left visible they land on
+    // the copy. Every form predating this code hid print first.
+    expect(lock).toContain('setFieldState("PrintButton", false, true)');
+    expect(lock).toContain('setFieldState("SaveButton", false, true)');
   });
 
   it('still hides the signing buttons too', () => {
-    expect(printOnly).toContain('setFileOpticsButtonsState(false, true)');
+    expect(lock).toContain('setFileOpticsButtonsState(false, true)');
   });
 
-  it('locks every field before printing', () => {
-    expect(printOnly.indexOf('readonly = true')).toBeLessThan(printOnly.indexOf('this.print()'));
+  it('locks every field', () => {
+    expect(lock).toContain('readonly = true');
+  });
+
+  it('locks before printing or saving, and stops when validation fails', () => {
+    expect(printOnly.indexOf('lockForOutput("PRINT")')).toBeLessThan(printOnly.indexOf('this.print()'));
+    expect(saveOnly.indexOf('lockForOutput("SAVE")')).toBeLessThan(saveOnly.indexOf('app.execMenuItem("SaveAs")'));
+    expect(printOnly).toContain('return;');
+    expect(saveOnly).toContain('return;');
   });
 });

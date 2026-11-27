@@ -291,6 +291,20 @@ export default function FormConfigPanel({
         </div>
       )}
 
+      <div>
+        <label className={LABEL}>Notes</label>
+        <textarea
+          rows={4}
+          value={config.notes}
+          className="mt-1 w-full resize-y rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          onChange={(e) => onChange({ notes: e.target.value })}
+          onBlur={(e) => {
+            const trimmed = e.target.value.trim();
+            if (trimmed !== e.target.value) onChange({ notes: trimmed });
+          }}
+        />
+      </div>
+
       {/* Read only from here down. Every one of these follows from what is on
           the page, so there is nothing to set and nothing to fall out of step. */}
       <div>

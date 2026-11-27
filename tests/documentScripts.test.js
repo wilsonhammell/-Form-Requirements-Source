@@ -247,7 +247,7 @@ describe('save validating a check box group', () => {
       'Trace Reason.B': ticked.includes('B') ? 'Yes' : 'Off',
     };
     const form = Object.fromEntries(
-      Object.entries(values).map(([name, value]) => [name, { type: 'checkbox', value, required: false }])
+      Object.entries(values).map(([name, value]) => [name, { type: 'checkbox', value, required: false, display: 0 }])
     );
     form.ERRORS_FOUND = { value: 0 };
     form.FORM_MESSAGE = { value: '' };
@@ -257,7 +257,7 @@ describe('save validating a check box group', () => {
       numFields: names.length,
       getNthFieldName: (i) => names[i],
       app: { alert() {} },
-      display: { hidden: 1, visible: 0 },
+      display: { hidden: 1, visible: 0, noPrint: 2, noView: 3 },
     });
     vm.runInContext(`${buildConfigBlock({ fields })}\n${helperScript()}\nrunBaseSaveValidationOnly();`, doc);
     return {
@@ -273,7 +273,7 @@ describe('save validating a check box group', () => {
   it('flags a lone check box or a radio group left Off, and passes it once set', () => {
     const run = (type, value) => {
       const form = {
-        ONE: { type, value, valueAsString: value, required: false },
+        ONE: { type, value, valueAsString: value, required: false, display: 0 },
         ERRORS_FOUND: { value: 0 },
         FORM_MESSAGE: { value: '' },
       };
@@ -283,7 +283,7 @@ describe('save validating a check box group', () => {
         numFields: names.length,
         getNthFieldName: (i) => names[i],
         app: { alert() {} },
-        display: { hidden: 1, visible: 0 },
+        display: { hidden: 1, visible: 0, noPrint: 2, noView: 3 },
       });
       const fields = [createField({ name: 'ONE', type: type === 'radiobutton' ? 'radio' : type, saveValidated: true })];
       vm.runInContext(`${buildConfigBlock({ fields })}\n${helperScript()}\nrunBaseSaveValidationOnly();`, doc);
@@ -736,7 +736,7 @@ describe('carrying the form hooks across', () => {
   it('says above each stub when it runs', async () => {
     const main = (await exportWith([])).get('Main');
     expect(main).toContain('// Runs when any field loses focus. event.target.name says which field.\nfunction CustomFieldBlur() {');
-    expect(main).toContain('CURRENT_AUTH_TYPE says which: PHONE, ESIGN, DIGITAL, SUBMIT or PRINT.\nfunction CustomBeforeSubmit() {');
+    expect(main).toContain('CURRENT_AUTH_TYPE says which: PHONE, ESIGN, DIGITAL, SUBMIT, PRINT or SAVE.\nfunction CustomBeforeSubmit() {');
   });
 
   it('does not drift across repeated exports', async () => {

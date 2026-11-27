@@ -12,6 +12,7 @@ import { fieldTone } from '../core/fieldTone.js';
 import { DRAW_MARKER } from '../core/markers.js';
 import { readComments, COMMENT_SUBTYPES } from '../core/pdfComments.js';
 import { isSystemField } from '../core/systemFields.js';
+import { isEsignField } from '../core/specialFields.js';
 
 // Load Attempted takes an emerald border but keeps the ordinary blue fill, so
 // the page does not read as a wall of green.
@@ -30,7 +31,8 @@ const TYPE_MARK = {
   dropdown: '▾',
 };
 
-// The button list fixes the size, so a button moves but does not resize.
+// The button list fixes the size, so a button moves but does not resize. The
+// eSign label and code box sit in the button row, so they are fixed too.
 const FIXED_SIZE_TYPES = ['button'];
 
 const rgbCss = ([r, g, b]) =>
@@ -523,6 +525,7 @@ function FieldBox({ field, view, selected, attempted, system, caption, zoom }) {
 
       {selected &&
         !FIXED_SIZE_TYPES.includes(field.type) &&
+        !isEsignField(field.name) &&
         HANDLES.map(([name, position]) => (
           <span
             key={name}
