@@ -207,12 +207,12 @@ existing approved runtime. Both are standard library only:
 
 FILE MANIFEST (SHA-256)
 -----------------------
-  a3f30ae75124e1e429ddbf1f7ca11eae82903db0a81e5633597fe0d9b5cd3cbe  assets/index-BQxJkNab.js
   9b141ec335e29f8d144b62a68a85ac0d809837e79597e1b8a5dda11a60a5b6ad  assets/index-CWWNHpn0.css
+  633f4ab603fc9fc4d1bbdcc48f738784578255d0badea5e1bbc69eed880496f5  assets/index-DPDKl-Ja.js
   52fadd5b81b6abd1eb665bab0c3749a8ad6a293fcb6ee9d9e0309f29d4f82619  assets/pdf.worker.min-iDqQPrd3.mjs
   16bf896354cdf857757111b3790650ef0b75a4bf359569a6757eba231d00f10f  dbFields.json
   137eabc1a1557f3ec640b8f06af17e1fa172ea0b369a4ee241f84a5e6ab43047  HOSTING.txt
-  829263259bbc35b830178604c62de94f347b64c6a3bab3369eecbcee5336f81a  index.html
+  455bacf334f14ea08097aa186583df2b36c26e39a993397d5028e0f23b37fd49  index.html
   ea7e3e1850cd32c138c14d14b674cbf661cf85b5365775e5f37c941a520a4b80  README.txt
   97420cd231e6f86018db9d361af368a3234b1cd148efbedae263dd0451b858a0  sbom.cyclonedx.json
   6c210091c57a6a78b736ad9d54845e09a86e7f6d06053970c829988c8024b68b  serve.mjs
