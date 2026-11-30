@@ -55,6 +55,7 @@ const metadataValue = (value) =>
 const INK = {
   header: 'FF44546A',
   headerText: 'FFFFFFFF',
+  note: 'FFFFFF00',
   section: 'FFD6DCE4',
   subSection: 'FFEDF0F4',
   tableHeader: 'FF44546A',
@@ -300,7 +301,9 @@ export function buildRequirementsWorkbook({
   const config = doc?.config ?? {};
   for (const { label, from, note, inLogic } of METADATA_ROWS) {
     const value = metadataValue(config[from]);
-    edgedRow(inLogic ? write(label, '', '', '', value) : write(label, value, '', '', note ?? ''));
+    const row = edgedRow(inLogic ? write(label, '', '', '', value) : write(label, value, '', '', note ?? ''));
+    // Yellow so a note left in Config is not missed.
+    if (inLogic && value) fill(row.getCell(COL.logic), INK.note);
   }
 
   blank();
@@ -319,12 +322,13 @@ export function buildRequirementsWorkbook({
     }
   };
 
+  // Only the channels the form offers. A bare heading for one it does not
+  // offer read as though it were there.
   for (const identifier of CHANNEL_ORDER) {
+    if (!offered.has(identifier)) continue;
     const channel = CHANNEL_STEPS[identifier];
     subHeading(write(channel.title));
-    // A channel not offered stays a bare heading, so a reader sees it was
-    // considered rather than missed. The trust form does this.
-    if (offered.has(identifier)) writeSteps(channel.steps);
+    writeSteps(channel.steps);
   }
 
   blank();

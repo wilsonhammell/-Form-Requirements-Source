@@ -29,8 +29,7 @@ export const METADATA_ROWS = [
 ];
 
 // Keyed by the button that offers the channel, so a form gets the sections it
-// actually has. A form with one button gets one expanded block and the rest as
-// bare headings, which is what the trust form does.
+// actually has. A channel with no button placed is left out entirely.
 export const CHANNEL_STEPS = {
   PhoneAuthButton: {
     title: 'Phone Auth',
@@ -143,9 +142,7 @@ export const CHANNEL_STEPS = {
   },
 };
 
-// Every channel heading appears, in this order, expanded or not. A form that
-// does not offer one still shows the heading, so a reader can see it was
-// considered rather than forgotten.
+// The order the offered channels appear in.
 export const CHANNEL_ORDER = [
   'PhoneAuthButton',
   'DigitalSignatureButton',

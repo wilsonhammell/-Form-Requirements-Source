@@ -217,9 +217,7 @@ describe('the signing sections', () => {
     expect(labels).not.toContain('Remote eSign Button on Form');
   });
 
-  it('still lists a channel it does not offer, as a bare heading', async () => {
-    // So a reader can see it was considered rather than forgotten, which is
-    // what the trust form does.
+  it('leaves out a channel it does not offer', async () => {
     const { column } = await read(
       await requirementsWorkbookBytes({
         doc: doc(withButtons(['DigitalSignatureButton'])),
@@ -229,12 +227,13 @@ describe('the signing sections', () => {
       })
     );
     const sections = column(6).map(([, v]) => v);
-    for (const title of ['Phone Auth', 'In-Branch eSign', 'Remote eSign', 'Print Only', 'Save']) {
-      expect(sections).toContain(title);
+    expect(sections).toContain('In-Branch eSign');
+    for (const title of ['Phone Auth', 'Remote eSign', 'Print Only', 'Submit for Processing', 'Save']) {
+      expect(sections).not.toContain(title);
     }
   });
 
-  it('leaves Submit for Processing a bare heading when the form does not offer it', async () => {
+  it('leaves Submit for Processing out when the form does not offer it', async () => {
     const { column } = await read(
       await requirementsWorkbookBytes({
         doc: doc(withButtons(['PhoneAuthButton'])),
@@ -243,7 +242,7 @@ describe('the signing sections', () => {
         buttonIndex,
       })
     );
-    expect(column(6).map(([, v]) => v)).toContain('Submit for Processing');
+    expect(column(6).map(([, v]) => v)).not.toContain('Submit for Processing');
     expect(column(7).map(([, v]) => v)).not.toContain('Submit for Processing Button on Form');
   });
 
@@ -346,6 +345,12 @@ describe('the metadata block', () => {
     expect(valueOf('Support Services Q Req’d')).toBe('Yes');
     expect(valueOf('Notes')).toBeNull();
     expect(sheet.getRow(rowOf('Notes')).getCell(10).value).toBe('Replaces the 2019 version.\nCheck with Lending.');
+    expect(sheet.getRow(rowOf('Notes')).getCell(10).fill?.fgColor?.argb).toBe('FFFFFF00');
+  });
+
+  it('leaves the Notes cell unshaded when there is no note', async () => {
+    const { sheet, rowOf } = await rowsOf();
+    expect(sheet.getRow(rowOf('Notes')).getCell(10).fill?.fgColor?.argb).toBeUndefined();
   });
 
   it('lists the product codes above the membership type', async () => {
