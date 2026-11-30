@@ -298,8 +298,9 @@ export function buildRequirementsWorkbook({
   // Every row here is set in Config, so nothing is guessed and nothing is left
   // blank. A filled in guess would be read as a checked fact.
   const config = doc?.config ?? {};
-  for (const { label, from, note } of METADATA_ROWS) {
-    edgedRow(write(label, metadataValue(config[from]), '', '', note ?? ''));
+  for (const { label, from, note, inLogic } of METADATA_ROWS) {
+    const value = metadataValue(config[from]);
+    edgedRow(inLogic ? write(label, '', '', '', value) : write(label, value, '', '', note ?? ''));
   }
 
   blank();

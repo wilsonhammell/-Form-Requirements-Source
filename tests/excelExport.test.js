@@ -229,7 +229,7 @@ describe('the signing sections', () => {
       })
     );
     const sections = column(6).map(([, v]) => v);
-    for (const title of ['Phone Auth', 'In-Branch eSign', 'Remote eSign', 'Print Only']) {
+    for (const title of ['Phone Auth', 'In-Branch eSign', 'Remote eSign', 'Print Only', 'Save']) {
       expect(sections).toContain(title);
     }
   });
@@ -276,6 +276,7 @@ describe('the signing sections', () => {
       'In-Branch eSign Button on Form',
       'Remote eSign Button on Form',
       'Print Only Button on Form',
+      'Save Button on Form',
     ]) {
       expect(labels).toContain(label);
     }
@@ -343,7 +344,8 @@ describe('the metadata block', () => {
     expect(valueOf('Post Processing Req’d')).toBe('Yes');
     expect(valueOf('Admin Q Req’d')).toBe('No');
     expect(valueOf('Support Services Q Req’d')).toBe('Yes');
-    expect(valueOf('Notes')).toBe('Replaces the 2019 version.\nCheck with Lending.');
+    expect(valueOf('Notes')).toBeNull();
+    expect(sheet.getRow(rowOf('Notes')).getCell(10).value).toBe('Replaces the 2019 version.\nCheck with Lending.');
   });
 
   it('lists the product codes above the membership type', async () => {

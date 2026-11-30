@@ -24,7 +24,8 @@ export const METADATA_ROWS = [
   { label: 'Form Menu Group(s)', from: 'formMenuGroups' },
   { label: 'Product Codes', from: 'productCodes' },
   { label: 'Membership Type', from: 'formType', note: 'Person, Organization or Combined' },
-  { label: 'Notes', from: 'notes' },
+  // Free text, so it sits in the wide Logic column.
+  { label: 'Notes', from: 'notes', inLogic: true },
 ];
 
 // Keyed by the button that offers the channel, so a form gets the sections it
@@ -130,6 +131,16 @@ export const CHANNEL_STEPS = {
       ['Form saved to TRO'],
     ],
   },
+  // Offered alongside any of the others, so unlike Print Only nothing here
+  // says it is the only option.
+  SaveButton: {
+    title: 'Save',
+    steps: [
+      ['Save Button on Form'],
+      ['Save Button to execute save validations'],
+      ['Button functions to Save the form'],
+    ],
+  },
 };
 
 // Every channel heading appears, in this order, expanded or not. A form that
@@ -141,6 +152,7 @@ export const CHANNEL_ORDER = [
   'RemoteESignButton',
   'PrintButton',
   'SubmitForProcessingButton',
+  'SaveButton',
 ];
 
 // [label, value, note]. Two of these this tool does know, the font and the date
