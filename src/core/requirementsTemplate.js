@@ -190,7 +190,6 @@ export const POST_PRODUCTION = [
   ['Confirm Production FO', 'In - Branch eSign', '', 'DigitalSignatureButton'],
   ['Confirm Production FO', 'Remote eSign', 'TEST account MUST be used', 'RemoteESignButton'],
   ['Confirm Print Functionality', 'Required Fields Triggered with Print Button', '', 'PrintButton'],
-  ['Confirm Submit Functionality', 'Required Fields Triggered with Submit Button', '', 'SubmitForProcessingButton'],
 ];
 
 export const FINAL_SIGN_OFF = [

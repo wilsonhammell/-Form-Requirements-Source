@@ -264,7 +264,7 @@ describe('the signing sections', () => {
   it('keeps only the offered channels in Post Production Testing', async () => {
     const { column } = await read(
       await requirementsWorkbookBytes({
-        doc: doc(withButtons(['DigitalSignatureButton', 'PrintButton'])),
+        doc: doc(withButtons(['DigitalSignatureButton', 'PrintButton', 'SubmitForProcessingButton'])),
         buttons: BUTTONS,
         systemIndex,
         buttonIndex,
