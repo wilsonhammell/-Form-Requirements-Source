@@ -529,7 +529,7 @@ describe('duplicate signer check', () => {
 
 // Phone Auth runs end to end here with its collaborators stubbed, so what it
 // does and does not demand is checked rather than read.
-function runPhoneAuth(rows, selected = {}, values = {}) {
+function runPhoneAuth(rows, selected = {}, values = {}, handler = 'submitPhoneAuth') {
   const factory = new Function(
     'SIGNER_ROWS',
     'MAX_SIGNERS_ON_FORM',
@@ -547,7 +547,7 @@ function runPhoneAuth(rows, selected = {}, values = {}) {
      getSelectedText = function (n) { return __selected[n] === undefined ? "" : __selected[n]; };
      flagError = function (n) { __flagged.push(n); };
      CustomBeforeSubmit = function () {};
-     submitPhoneAuth();
+     ${handler}();
      return __flagged;`
   );
   return factory(rows, rows.length, [], selected, values);
@@ -580,6 +580,12 @@ describe('Phone Auth', () => {
 
   it('skips a row with no signature field, date included', () => {
     expect(runPhoneAuth([{ name: true, signature: false, signDate: true }])).toEqual([]);
+  });
+});
+
+describe('Submit for Processing', () => {
+  it('never requires signatures, even with signer rows placed', () => {
+    expect(runPhoneAuth(named(2), { Member2Name: 'Bob' }, {}, 'submitForProcessing')).toEqual([]);
   });
 });
 

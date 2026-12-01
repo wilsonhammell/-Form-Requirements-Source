@@ -1147,16 +1147,14 @@ function submitDigitalSignature() {
 }
 
 // K_DCR's channel: a form nobody signs, sent straight to the FO flow, which is
-// the one Phone Auth uses (TFO in its test copy, FO in production). It checks
-// whatever signature rows are placed the way Phone Auth does, which on a form
-// with none is nothing.
+// the one Phone Auth uses (TFO in its test copy, FO in production). Signatures
+// are never required here.
 function submitForProcessing() {
     CURRENT_AUTH_TYPE = "SUBMIT";
 
     hideESignFields();
 
     runBaseSaveValidationOnly();
-    validateManualSignatures(MAX_SIGNERS_ON_FORM, true);
 
     if (!showValidationResult()) {
         return;

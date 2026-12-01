@@ -116,7 +116,6 @@ export const CHANNEL_STEPS = {
     steps: [
       ['Submit for Processing Button on Form'],
       ['__Save Validations', 'Validated all Save Validations'],
-      ['Signature Save Validation'],
       ['__Fileoptics'],
       ['Form landed in Post Processing if applicable'],
       ['Form landed in Admin Q if applicable'],
