@@ -36,7 +36,7 @@ export const CHANNEL_STEPS = {
     steps: [
       ['Phone Auth Button on Form'],
       ['Signing Field is Editable'],
-      ['__Save Validations', 'Validated all Save Validations'],
+      ['Validated all Save Validations'],
       ['Signature Save Validation'],
       ['__Fileoptics'],
       ['Form landed in Post Processing if applicable'],
@@ -55,7 +55,7 @@ export const CHANNEL_STEPS = {
     title: 'In-Branch eSign',
     steps: [
       ['In-Branch eSign Button on Form'],
-      ['__Save Validations', 'Validated all Save Validations'],
+      ['Validated all Save Validations'],
       ['__Fileoptics'],
       ['Form found in Pending In-Branch eSign Queue', '*All signers'],
       ['Form landed in Post Processing if applicable'],
@@ -72,7 +72,7 @@ export const CHANNEL_STEPS = {
       ['Unused signing dates removed'],
       ['Complete full signing', 'All required and available name fields and witness signature'],
       ['View FO completed form under member browse'],
-      ['__Signing Placeholders', 'Review all placeholders for signing'],
+      ['Review all placeholders for signing'],
       ['Form saved to TRO'],
     ],
   },
@@ -80,7 +80,7 @@ export const CHANNEL_STEPS = {
     title: 'Remote eSign',
     steps: [
       ['Remote eSign Button on Form'],
-      ['__Save Validations', 'Validated all Save Validations'],
+      ['Validated all Save Validations'],
       ['__Fileoptics'],
       ['Signing Email from One Span Rec’d', '*All signers'],
       ['Form landed in Post Processing if applicable'],
@@ -97,7 +97,7 @@ export const CHANNEL_STEPS = {
       ['Unused signing dates removed'],
       ['Complete full signing', 'All required and available name fields and witness signature'],
       ['View FO completed form under member browse'],
-      ['__Signing Placeholders', 'Review all placeholders for signing'],
+      ['Review all placeholders for signing'],
       ['Form saved to TRO'],
     ],
   },
@@ -115,7 +115,7 @@ export const CHANNEL_STEPS = {
     title: 'Submit for Processing',
     steps: [
       ['Submit for Processing Button on Form'],
-      ['__Save Validations', 'Validated all Save Validations'],
+      ['Validated all Save Validations'],
       ['__Fileoptics'],
       ['Form landed in Post Processing if applicable'],
       ['Form landed in Admin Q if applicable'],

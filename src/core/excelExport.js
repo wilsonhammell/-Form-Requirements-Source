@@ -275,11 +275,11 @@ export function buildRequirementsWorkbook({
     return row;
   };
   // Ruled across the table columns only, so the picture band stays clean.
-  const band = (row, { shade, bold, wrap } = {}) => {
+  const band = (row, { shade, bold, wrap, shadeFrom = COL.section } = {}) => {
     for (let col = COL.section; col <= lastCol; col += 1) {
       const cell = row.getCell(col);
       edged(cell);
-      if (shade) fill(cell, shade);
+      if (shade && col >= shadeFrom) fill(cell, shade);
       if (bold) cell.font = { bold: true };
       if (wrap) cell.alignment = { vertical: 'top', wrapText: true };
     }
@@ -322,9 +322,15 @@ export function buildRequirementsWorkbook({
   const writeSteps = (steps) => {
     for (const [label, note] of steps) {
       if (queueRows[label] && !config[queueRows[label]]) continue;
-      // A double underscore marks a sub heading, which sits in the Field column
-      // with its block indented under it.
-      if (label.startsWith('__')) subHeading(write(label.slice(2), note ?? '', '', '', ''));
+      // A double underscore marks a sub heading inside a channel. It sits in the
+      // Form Field column and is shaded from there, leaving the Field cell plain.
+      if (label.startsWith('__')) {
+        band(write('', label.slice(2), '', '', note ?? ''), {
+          shade: INK.subSection,
+          bold: true,
+          shadeFrom: COL.label,
+        });
+      }
       else edgedRow(write('', label, '', '', note ?? ''));
     }
   };

@@ -246,6 +246,31 @@ describe('the signing sections', () => {
     expect(column(7).map(([, v]) => v)).not.toContain('Submit for Processing Button on Form');
   });
 
+  it('sets Fileoptics in Form Field, Save Validations and Signing Placeholders as plain steps', async () => {
+    const { sheet, column } = await read(
+      await requirementsWorkbookBytes({
+        doc: doc(withButtons(['DigitalSignatureButton'])),
+        buttons: BUTTONS,
+        systemIndex,
+        buttonIndex,
+      })
+    );
+    const fieldCol = column(6).map(([, v]) => v);
+    for (const gone of ['Save Validations', 'Signing Placeholders', 'Fileoptics']) {
+      expect(fieldCol).not.toContain(gone);
+    }
+    const rowOf = (text) => column(7).find(([, v]) => v === text)[0];
+    const fo = sheet.getRow(rowOf('Fileoptics'));
+    expect(fo.getCell(6).fill?.fgColor).toBeUndefined();
+    expect(fo.getCell(7).fill.fgColor).toBeDefined();
+    expect(fo.getCell(7).font.bold).toBe(true);
+    for (const plain of ['Validated all Save Validations', 'Review all placeholders for signing']) {
+      const cell = sheet.getRow(rowOf(plain)).getCell(7);
+      expect(cell.fill?.fgColor).toBeUndefined();
+      expect(cell.font?.bold).toBeFalsy();
+    }
+  });
+
   it('lists only the queues Config ticks under Fileoptics', async () => {
     const { column } = await read(
       await requirementsWorkbookBytes({
