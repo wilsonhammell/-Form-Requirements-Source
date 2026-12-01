@@ -313,8 +313,15 @@ export function buildRequirementsWorkbook({
     buttons.filter((b) => placed.has(b.identifier)).map((b) => b.identifier)
   );
 
+  // Queue rows appear only when Config says the form goes to that queue.
+  const queueRows = {
+    'Form landed in Post Processing if applicable': 'postProcessing',
+    'Form landed in Admin Q if applicable': 'adminQueue',
+    'Form landed in Support Services Q if applicable': 'supportServices',
+  };
   const writeSteps = (steps) => {
     for (const [label, note] of steps) {
+      if (queueRows[label] && !config[queueRows[label]]) continue;
       // A double underscore marks a sub heading, which sits in the Field column
       // with its block indented under it.
       if (label.startsWith('__')) subHeading(write(label.slice(2), note ?? '', '', '', ''));
@@ -343,7 +350,10 @@ export function buildRequirementsWorkbook({
 
   blank();
   heading('Post Production Testing');
-  for (const [label, value, note] of POST_PRODUCTION) edgedRow(write(label, value ?? '', '', '', note ?? ''));
+  for (const [label, value, note, channel] of POST_PRODUCTION) {
+    if (channel && !offered.has(channel)) continue;
+    edgedRow(write(label, value ?? '', '', '', note ?? ''));
+  }
 
   blank();
   heading('Final Overview Sign Off');

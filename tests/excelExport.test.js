@@ -246,6 +246,42 @@ describe('the signing sections', () => {
     expect(column(7).map(([, v]) => v)).not.toContain('Submit for Processing Button on Form');
   });
 
+  it('lists only the queues Config ticks under Fileoptics', async () => {
+    const { column } = await read(
+      await requirementsWorkbookBytes({
+        doc: { ...doc(withButtons(['PhoneAuthButton', 'RemoteESignButton'])), config: { adminQueue: true } },
+        buttons: BUTTONS,
+        systemIndex,
+        buttonIndex,
+      })
+    );
+    const labels = column(7).map(([, v]) => v);
+    expect(labels.filter((l) => l === 'Form landed in Admin Q if applicable')).toHaveLength(2);
+    expect(labels).not.toContain('Form landed in Post Processing if applicable');
+    expect(labels).not.toContain('Form landed in Support Services Q if applicable');
+  });
+
+  it('keeps only the offered channels in Post Production Testing', async () => {
+    const { column } = await read(
+      await requirementsWorkbookBytes({
+        doc: doc(withButtons(['DigitalSignatureButton', 'PrintButton'])),
+        buttons: BUTTONS,
+        systemIndex,
+        buttonIndex,
+      })
+    );
+    const labels = column(6).map(([, v]) => v);
+    const values = column(7).map(([, v]) => v);
+    for (const always of ['Form Menu Group(s)', 'FO Form ID in Form Menu Group(s)', 'Form Name in Form Menu Group(s)']) {
+      expect(labels).toContain(always);
+    }
+    expect(values).toContain('In - Branch eSign');
+    expect(values).toContain('Required Fields Triggered with Print Button');
+    expect(values).not.toContain('Phone Auth');
+    expect(values).not.toContain('Remote eSign');
+    expect(labels).not.toContain('Confirm Submit Functionality');
+  });
+
   it('expands Submit for Processing when the button is placed', async () => {
     const { column } = await read(
       await requirementsWorkbookBytes({

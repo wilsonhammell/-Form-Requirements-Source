@@ -180,15 +180,17 @@ export const SIGNING_ROLES = [
   'Authorized Signatory @ Account Level',
 ];
 
+// [label, value, note, channel]. A row with a channel appears only when the
+// form offers that channel.
 export const POST_PRODUCTION = [
   ['Form Menu Group(s)'],
   ['FO Form ID in Form Menu Group(s)'],
   ['Form Name in Form Menu Group(s)'],
-  ['Confirm Production FO', 'Phone Auth', 'If a "test" acct is NOT used then request removal'],
-  ['Confirm Production FO', 'In - Branch eSign'],
-  ['Confirm Production FO', 'Remote eSign', 'TEST account MUST be used'],
-  ['Confirm Print Functionality', 'Required Fields Triggered with Print Button'],
-  ['Confirm Submit Functionality', 'Required Fields Triggered with Submit Button'],
+  ['Confirm Production FO', 'Phone Auth', 'If a "test" acct is NOT used then request removal', 'PhoneAuthButton'],
+  ['Confirm Production FO', 'In - Branch eSign', '', 'DigitalSignatureButton'],
+  ['Confirm Production FO', 'Remote eSign', 'TEST account MUST be used', 'RemoteESignButton'],
+  ['Confirm Print Functionality', 'Required Fields Triggered with Print Button', '', 'PrintButton'],
+  ['Confirm Submit Functionality', 'Required Fields Triggered with Submit Button', '', 'SubmitForProcessingButton'],
 ];
 
 export const FINAL_SIGN_OFF = [
