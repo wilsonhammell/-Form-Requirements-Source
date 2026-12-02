@@ -671,7 +671,7 @@ describe('joint data', () => {
 });
 
 describe('printing and saving', () => {
-  const helpers = helperScript();
+  const helpers = helperScript().replace(/\r\n/g, '\n');
   const fn = (name) => {
     const start = helpers.indexOf(`function ${name}(`);
     return helpers.slice(start, helpers.indexOf('\n}\n', start) + 2);

@@ -281,7 +281,7 @@ export default function PropertyPanel({
         </div>
       )}
 
-      {field.type === 'dropdown' && (
+      {field.type === 'dropdown' && !specialPart && (
         <OptionsEditor options={field.options} onChange={(options) => onChange({ options })} />
       )}
 
