@@ -209,6 +209,86 @@ describe('product validation', () => {
   });
 });
 
+// Slot 11 is the Admin Queue flag. Ticked writes 1, unticked leaves the slot
+// as it was.
+function submitTags(adminQueue, line = 'a#b#c#d#e#f#g#h#i#j#k#x#m') {
+  const fields = { FO_DATA_LINE: { value: line }, SUBMITTED_TO_FO: { value: 0 } };
+  const factory = new Function(
+    'ADMIN_QUEUE',
+    '__fields',
+    `${helperScript()}
+     getSafeField = function (n) { return __fields[n] || null; };
+     commonSubmitTags();
+     return __fields.FO_DATA_LINE.value.split('#');`
+  );
+  return factory(adminQueue, fields);
+}
+
+describe('the Admin Queue tag', () => {
+  it('sets slot 11 to 1 when Admin Queue is ticked', () => {
+    expect(submitTags(true)[11]).toBe('1');
+  });
+
+  it('leaves slot 11 alone when it is not', () => {
+    expect(submitTags(false)[11]).toBe('x');
+  });
+});
+
+// Slot 10 is the Post Processing date. app and util are Acrobat's, stubbed with
+// scripted answers. alert returns 4 for Yes and 3 for No.
+function postProcessing({ ticked = true, answer = 4, responses = [] } = {}) {
+  const fields = { FO_DATA_LINE: { value: 'a#b#c#d#e#f#g#h#i#j#x#k' } };
+  const asked = { alerts: [], prompts: 0 };
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const app = {
+    alert: (a) => { asked.alerts.push(a); return typeof a === 'object' ? answer : undefined; },
+    response: () => { asked.prompts += 1; return responses.shift() ?? null; },
+  };
+  const util = {
+    scand: (_, text) => {
+      const m = /^(\d{1,2})-([a-z]{3})-(\d{4})$/i.exec(text);
+      const month = m && months.findIndex((n) => n.toLowerCase() === m[2].toLowerCase());
+      return m && month >= 0 ? new Date(Number(m[3]), month, Number(m[1])) : null;
+    },
+    printd: (_, d) => `${String(d.getDate()).padStart(2, '0')}-${months[d.getMonth()]}-${d.getFullYear()}`,
+  };
+  const factory = new Function(
+    'POST_PROCESSING',
+    '__fields',
+    'app',
+    'util',
+    `${helperScript()}
+     getSafeField = function (n) { return __fields[n] || null; };
+     return askPostProcessing();`
+  );
+  const go = factory(ticked, fields, app, util);
+  return { go, slot: fields.FO_DATA_LINE.value.split('#')[10], ...asked };
+}
+
+describe('the Post Processing prompt', () => {
+  it('asks nothing when Post Processing is not ticked', () => {
+    expect(postProcessing({ ticked: false })).toMatchObject({ go: true, slot: 'x', alerts: [], prompts: 0 });
+  });
+
+  it('submits without a date on No', () => {
+    expect(postProcessing({ answer: 3 })).toMatchObject({ go: true, slot: 'x', prompts: 0 });
+  });
+
+  it('writes the date to slot 10 on Yes', () => {
+    expect(postProcessing({ responses: ['5-jan-2027'] })).toMatchObject({ go: true, slot: '05-Jan-2027' });
+  });
+
+  it('asks again until the date reads as one', () => {
+    const run = postProcessing({ responses: ['tomorrow', ' ', '12-Mar-2027'] });
+    expect(run).toMatchObject({ go: true, slot: '12-Mar-2027', prompts: 3 });
+    expect(run.alerts).toHaveLength(3);
+  });
+
+  it('cancels the submission when the date is cancelled', () => {
+    expect(postProcessing({ responses: [null] })).toMatchObject({ go: false, slot: 'x' });
+  });
+});
+
 // preparePersonESigners writes one slot per row, so its alignment is what tells
 // FileOptics which member signed where. These stub the field access and run it.
 function personESigners({ rows, values = {}, selected = {}, emails = 'e1~e2~e3' }) {
@@ -541,6 +621,7 @@ function runPhoneAuth(rows, selected = {}, values = {}, handler = 'submitPhoneAu
      runBaseSaveValidationOnly = function () {};
      showValidationResult = function () { return true; };
      commonSubmitTags = function () {};
+     askPostProcessing = function () { return true; };
      sendToFileOptics = function () {};
      getFlowId = function () { return "FO"; };
      getSafeValue = function (n) { return __values[n] === undefined ? "" : __values[n]; };

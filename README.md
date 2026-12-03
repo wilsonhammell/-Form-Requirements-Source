@@ -513,7 +513,7 @@ config and the PDF cannot disagree:
 | `FILEOPTICS_BUTTON_FIELDS` | the placed buttons, **minus Print** |
 | `LOAD_VALIDATION_FIELDS` | Load Validated, paired with the customer-facing name |
 | `SAVE_VALIDATION_FIELDS` | Save Validated, excluding the custom ones. A check box group is one array entry |
-| `MEMBERSHIP_TYPE`, `PRODUCT_CODES` | the Config tab |
+| `MEMBERSHIP_TYPE`, `PRODUCT_CODES`, `POST_PROCESSING`, `ADMIN_QUEUE`, `SUPPORT_SERVICES` | the Config tab. `ADMIN_QUEUE` true sets data line slot 11 to `1` on submit. `POST_PROCESSING` true asks on a FileOptics submission whether the form needs Post Processing, and on Yes asks for a dd-mmm-yyyy date for slot 10. Cancelling the date cancels the submission |
 | `CODE_TYPES` | constant `["PROD_CODE"]` |
 
 ### The one thing an export keeps

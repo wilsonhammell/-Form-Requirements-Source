@@ -49,6 +49,11 @@ var JOINT_ROW_HAS_MEMBER_NUMBER = false;
 // person, org, or combined
 var MEMBERSHIP_TYPE = "combined";
 
+// The queues ticked in Config.
+var POST_PROCESSING = false;
+var ADMIN_QUEUE = false;
+var SUPPORT_SERVICES = false;
+
 // Define the product codes and whether you want to check the minor or major code field or both
 var CODE_TYPES = [];
 var PRODUCT_CODES = [];

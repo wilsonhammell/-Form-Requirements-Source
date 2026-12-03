@@ -43,7 +43,7 @@ const CONFIG_NAMES = [
   'HAS_ESIGN_FIELDS', 'FILEOPTICS_BUTTON_FIELDS',
   'SIGNER_ROWS', 'MAX_SIGNERS_ON_FORM', 'MAX_JOINT_LINES', 'HAS_COMBINED_JOINT',
   'JOINT_ROW_HAS_MEMBER_NUMBER', 'POPULATE_JOINT_DATA', 'MAX_DNA_SIGNERS',
-  'MEMBERSHIP_TYPE', 'CODE_TYPES', 'PRODUCT_CODES', 'LOAD_VALIDATION_FIELDS',
+  'MEMBERSHIP_TYPE', 'POST_PROCESSING', 'ADMIN_QUEUE', 'SUPPORT_SERVICES', 'CODE_TYPES', 'PRODUCT_CODES', 'LOAD_VALIDATION_FIELDS',
   'SAVE_VALIDATION_FIELDS',
 ];
 
@@ -193,6 +193,19 @@ describe('the generated config', () => {
       MEMBERSHIP_TYPE: 'combined',
       PRODUCT_CODES: ['M101', 'RSP'],
       CODE_TYPES: ['PROD_CODE'],
+    });
+  });
+
+  it('carries the queues, off unless Config ticks them', () => {
+    expect(runConfig({})).toMatchObject({
+      POST_PROCESSING: false, ADMIN_QUEUE: false, SUPPORT_SERVICES: false,
+    });
+    const config = createConfig({ postProcessing: true, adminQueue: true, supportServices: true });
+    expect(runConfig({ config })).toMatchObject({
+      POST_PROCESSING: true, ADMIN_QUEUE: true, SUPPORT_SERVICES: true,
+    });
+    expect(runConfig({ config: createConfig({ adminQueue: true }) })).toMatchObject({
+      POST_PROCESSING: false, ADMIN_QUEUE: true, SUPPORT_SERVICES: false,
     });
   });
 

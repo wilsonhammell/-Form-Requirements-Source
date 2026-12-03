@@ -358,6 +358,11 @@ var MAX_DNA_SIGNERS = ${MAX_DNA_SIGNERS};
 // person, org, or combined
 var MEMBERSHIP_TYPE = ${str(config.formType ?? 'person')};
 
+// The queues ticked in Config.
+var POST_PROCESSING = ${!!config.postProcessing};
+var ADMIN_QUEUE = ${!!config.adminQueue};
+var SUPPORT_SERVICES = ${!!config.supportServices};
+
 // Which field holds the product code, and the codes this form is valid for. An
 // empty code list means no product check.
 var CODE_TYPES = [${str(PRODUCT_CODE_FIELD)}];

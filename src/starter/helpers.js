@@ -694,6 +694,22 @@ function clearAllRequired() {
     }
 }
 
+// FO_DATA_LINE slots, separated by #:
+//  0  Form ID
+//  1  Primary member number
+//  2  Primary full name
+//  3  Primary email
+//  4  Account number
+//  5  Amount
+//  6  Branch number
+//  7  Purpose / intended use
+//  8  Request user
+//  9  Registered plan number
+// 10  Post Processing date
+// 11  Admin Queue
+// 12  eSigners
+// 13  eSign code
+// 14  Y for an organization eSign
 function setFO_TAG(varElement, varValue)
 {
     var foField = getSafeField("FO_DATA_LINE");
@@ -760,9 +776,54 @@ function wipeManualSignatures() {
     }
 }
 
+// Asked on the FileOptics submissions when Config ticks Post Processing. Yes asks
+// for the date, which goes in slot 10. Cancelling the date cancels the
+// submission, so a yes never goes without one.
+function askPostProcessing() {
+    if (!POST_PROCESSING) {
+        return true;
+    }
+
+    var answer = app.alert({
+        cMsg: "Does this form need Post Processing?",
+        cTitle: "Post Processing",
+        nIcon: 2,
+        nType: 2
+    });
+
+    if (answer !== 4) {
+        return true;
+    }
+
+    var entered = "";
+
+    while (true) {
+        entered = app.response({
+            cQuestion: "Enter the Post Processing date (dd-mmm-yyyy):",
+            cTitle: "Post Processing",
+            cDefault: entered
+        });
+
+        if (entered === null) {
+            return false;
+        }
+
+        entered = entered.replace(/^\s+|\s+$/g, "");
+        var date = entered === "" ? null : util.scand("dd-mmm-yyyy", entered);
+
+        if (date) {
+            setFO_TAG(10, util.printd("dd-mmm-yyyy", date));    // Post Processing date
+            return true;
+        }
+
+        app.alert("Enter the date as dd-mmm-yyyy, for example 05-Jan-2027.", 1);
+    }
+}
+
 function commonSubmitTags() {
-    //setFO_TAG(10, getSafeValue("KeyingPostProcessingDate"));
-    setFO_TAG(11, 1);                                          //admin
+    if (ADMIN_QUEUE) {
+        setFO_TAG(11, 1);                                      // Admin Queue
+    }
 
     var sub = getSafeField("SUBMITTED_TO_FO");
     if (sub) {
@@ -869,7 +930,7 @@ function preparePersonESigners() {
 
     var strFO_TAG = foField.value;
     var aFO_TAG = strFO_TAG.split("#");
-    var aMemberEmailAddresses = aFO_TAG[3].split("~");
+    var aMemberEmailAddresses = aFO_TAG[3].split("~");    // Primary email
 
     // One slot per row, joined at the end. Building the string by appending
     // commas needs row 1 to be a special case, which breaks as soon as row 1 is
@@ -921,7 +982,7 @@ function preparePersonESigners() {
     }
 
     if (isTestEnvironment()) {
-        setFO_TAG(3, aMemberEmailAddresses.join("~"));
+        setFO_TAG(3, aMemberEmailAddresses.join("~"));    // Primary email
     }
 
     eSigners = slots.join(",");
@@ -948,7 +1009,7 @@ function buildOrgESignerList(signerCtr) {
 }
 
 function prepareOrgESigners() {
-    setFO_TAG(14, "Y");
+    setFO_TAG(14, "Y");                                        // Organization eSign
 
     var signerCtr = 0;
     var signerNames = "~";
@@ -989,9 +1050,9 @@ function prepareOrgESigners() {
         }
     }
 
-    setFO_TAG(1, getSafeValue("PRIMARY_MEMBER_NUMBER") + signerNumbers);
-    setFO_TAG(2, getSafeValue("PRIMARY_FULL_LEGAL_NAME") + signerNames);
-    setFO_TAG(3, signerEmails);
+    setFO_TAG(1, getSafeValue("PRIMARY_MEMBER_NUMBER") + signerNumbers);    // Primary member number
+    setFO_TAG(2, getSafeValue("PRIMARY_FULL_LEGAL_NAME") + signerNames);    // Primary full name
+    setFO_TAG(3, signerEmails);                                // Primary email
 
     return buildOrgESignerList(signerCtr);
 }
@@ -1066,6 +1127,10 @@ function submitPhoneAuth() {
 
     CustomBeforeSubmit();
 
+    if (!askPostProcessing()) {
+        return;
+    }
+
     commonSubmitTags();
     sendToFileOptics(getFlowId("PHONE"), "");
 }
@@ -1094,10 +1159,14 @@ function submitRemoteESign() {
         return;
     }
 
+    if (!askPostProcessing()) {
+        return;
+    }
+
     commonSubmitTags();
 
-    setFO_TAG(12, eSigners);
-    setFO_TAG(13, getSafeValue("eSign_Code"));
+    setFO_TAG(12, eSigners);                                   // eSigners
+    setFO_TAG(13, getSafeValue("eSign_Code"));                 // eSign code
 
     hideESignFields();
 
@@ -1141,6 +1210,11 @@ function submitDigitalSignature() {
     CustomBeforeSubmit();
 
     wipeManualSignatures();
+
+    if (!askPostProcessing()) {
+        return;
+    }
+
     commonSubmitTags();
 
     sendToFileOptics(getFlowId("DIGITAL"), "");
@@ -1161,6 +1235,10 @@ function submitForProcessing() {
     }
 
     CustomBeforeSubmit();
+
+    if (!askPostProcessing()) {
+        return;
+    }
 
     commonSubmitTags();
     sendToFileOptics(getFlowId("SUBMIT"), "");
