@@ -242,7 +242,7 @@ they are visible and member facing rather than infrastructure.
 | `JointMember{i}Name` | text | |
 | `JointMember{i}Number` | text | optional, offered once its row has a name |
 | `JointMembers` | text | the combined alternative, names joined by commas |
-| `eSignLBL` | text | the Remote eSign label, 93 x 14 |
+| `eSignLBL` | text | the Remote eSign label, 97 x 14 |
 | `eSign_Code` | text | the Remote eSign code box, 86 x 14 |
 
 A signer row carries **any subset** of its three parts.
@@ -274,7 +274,8 @@ running on from it and vertically centred:
 
 The button ends at 402.12 and the label starts at 402.95; the label ends at
 495.93 and the code starts at 495.95. Flush, both ways. Rounded here the way the
-button was, to 93 x 14 and 86 x 14. That also confirms the button width: 79.25
+button was, to 93 x 14 and 86 x 14, then the label widened to 97 so the colon
+of `Remote eSign Code:` shows; at 93 it is cut off, on the real form too. That also confirms the button width: 79.25
 is exactly the 1.1007 inches measured, so **80** was right.
 
 Turning the channel on places the pair, turning it off removes it, and dragging
@@ -286,7 +287,9 @@ Both ship **hidden**, the same as the button they belong to, and
 `showESignFields` reveals them. Left visible they would sit on the page whether
 or not the form offers Remote eSign. Only `eSign_Code` is editable; `eSignLBL`
 is a caption, so it is read-only. This matches the real form, where both carry
-annotation flags 6, hidden plus print.
+annotation flags 6, hidden plus print. Also as there: the label is green
+(`0 0.502 0`) and the code box has a 1 pt black border, so the caption runs up
+to a visible box.
 
 `hideESignFields` runs on *every* submission path, not only Remote eSign, so a
 form without the pair used to alert through `getSafeField`. `HAS_ESIGN_FIELDS`,

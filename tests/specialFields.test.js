@@ -405,9 +405,9 @@ describe('the Remote eSign cluster', () => {
     }
   });
 
-  it('keeps the measured sizes', () => {
+  it('keeps the measured sizes, the label widened so its colon shows', () => {
     expect(esignClusterRects(BUTTON).map((r) => `${r.rect.width}x${r.rect.height}`)).toEqual([
-      '93x14',
+      '97x14',
       '86x14',
     ]);
   });

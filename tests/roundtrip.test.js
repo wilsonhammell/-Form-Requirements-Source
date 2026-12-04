@@ -373,6 +373,23 @@ describe('the config values in FORM_ID and FORM_NAME', () => {
       .toContain(shown('Remote eSign Code:'));
   });
 
+  it('draws the eSign label green and outlines the code box in black', async () => {
+    const { pdfBytes } = await exportPdf({
+      originalBytes: await buildFlatForm(),
+      fields: [
+        createField({ name: 'eSignLBL', page: 0, rect: { x: 10, y: 30, width: 93, height: 14 } }),
+        createField({ name: 'eSign_Code', page: 0, rect: { x: 103, y: 30, width: 86, height: 14 } }),
+      ],
+      meta: { config: {} },
+    });
+    const form = (await PDFDocument.load(pdfBytes)).getForm();
+    const widget = (name) => form.getTextField(name).acroField.getWidgets()[0];
+    expect(String(widget('eSignLBL').dict.get(PDFName.of('DA')))).toContain('0 0.502 0 rg');
+    const mk = widget('eSign_Code').getAppearanceCharacteristics();
+    expect(mk.getBorderColor()).toEqual([0, 0, 0]);
+    expect(widget('eSign_Code').getBorderStyle().getWidth()).toBe(1);
+  });
+
   it('clears one when its box is emptied, and it stays cleared', async () => {
     const first = await exportPdf({
       originalBytes: await buildFlatForm(),

@@ -34,11 +34,15 @@ export const JOINT_PARTS = [
 export const ESIGN_ANCHOR = 'RemoteESignButton';
 
 // Both ship hidden, like the button they belong to, and showESignFields reveals
-// them. Only the code box takes typing, the label is a caption.
+// them. Only the code box takes typing, the label is a caption. Looks as on the
+// real form: green caption, black outlined code box. The label is 97 rather than
+// the real form's 93, which cuts off the colon.
 export const ESIGN_PARTS = [
-  { key: 'label', name: 'eSignLBL', width: 93, height: 14, label: 'eSign label', editable: false },
-  { key: 'code', name: 'eSign_Code', width: 86, height: 14, label: 'eSign code', editable: true },
+  { key: 'label', name: 'eSignLBL', width: 97, height: 14, label: 'eSign label', editable: false, color: [0, 0.502, 0] },
+  { key: 'code', name: 'eSign_Code', width: 86, height: 14, label: 'eSign code', editable: true, borderColor: [0, 0, 0] },
 ];
+
+export const esignLook = (name) => ESIGN_PARTS.find((p) => p.name === String(name ?? '').trim()) ?? null;
 
 const SIGNER_RE = new RegExp(`^${SIGNER_PREFIX}(\\d+)(Name|Signature|SignDate)$`);
 const JOINT_RE = new RegExp(`^${JOINT_PREFIX}(\\d+)(Name|Number)$`);
@@ -324,7 +328,7 @@ export function specialFieldRect(name, cropBox, anchorRect = null) {
   if (parsed.family === 'esign') {
     // Without the button there is nothing to sit beside, so it lands on the
     // combined joint line's row and can be dragged.
-    if (!anchorRect) return { ...combinedJointRect(cropBox), width: 93, height: 14 };
+    if (!anchorRect) return { ...combinedJointRect(cropBox), width: ESIGN_PARTS[0].width, height: ESIGN_PARTS[0].height };
     return esignClusterRects(anchorRect).find((r) => r.name === name)?.rect ?? null;
   }
   if (parsed.family === 'combinedJoint') return combinedJointRect(cropBox);

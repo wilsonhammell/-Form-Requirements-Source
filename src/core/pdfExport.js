@@ -45,7 +45,7 @@ import {
   OWNED_VALUE_FIELDS,
   ownedValue,
 } from './systemFields.js';
-import { isEsignField } from './specialFields.js';
+import { isEsignField, esignLook } from './specialFields.js';
 import { embedRequirements } from './pdfEmbed.js';
 import { daMatchesFont, replaceDaFont } from './defaultAppearance.js';
 import { stripComments } from './pdfComments.js';
@@ -223,10 +223,11 @@ function applyFieldSettings(field, group, fontsByFamily, widgets, fromSource) {
   applyButton(field, group, fontsByFamily);
 }
 
-// Text fields only. The message box keeps the border it is drawn with. Any
-// other /BS entry, the style among them, is left as it was.
+// Text fields only. The message box and the eSign pair keep the border they are
+// drawn with, the code box's being 1 as on the real form. Any other /BS entry,
+// the style among them, is left as it was.
 function applyBorderWidth(field, group, widgets) {
-  if (group.type !== 'text' || MESSAGE_BOXES[field.getName()]) return;
+  if (group.type !== 'text' || MESSAGE_BOXES[field.getName()] || isEsignField(field.getName())) return;
   for (const widget of widgets) {
     const existing = widget.dict.lookupMaybe(PDFName.of('BS'), PDFDict);
     const bs = existing ?? field.acroField.dict.context.obj({});
@@ -713,12 +714,12 @@ function fontDefaultAppearance(font, size, color) {
 // A field from the source PDF keeps the /DA it arrived with unless the font was
 // actually changed. Rebuilding it every time drops the colour, which on a real
 // form is load bearing, the error fields being red and the success one green.
-// A field this tool creates gets black text, or its message box colour.
+// A field this tool creates gets black text, or its message box or eSign colour.
 //
 // widgets must already be lined up with group.rects, see alignWidgets.
 function applyFont(field, group, fontsByFamily, fromSource, widgets) {
   if (!TEXT_RENDERING_TYPES.includes(group.type)) return;
-  const color = MESSAGE_BOXES[field.getName()]?.color;
+  const color = MESSAGE_BOXES[field.getName()]?.color ?? esignLook(field.getName())?.color;
 
   widgets.forEach((widget, index) => {
     // A widget past the end keeps the group's font.
@@ -770,6 +771,23 @@ function messageWidget(look) {
   };
 }
 
+// The eSign code box is outlined in black on the real form, with no fill.
+function outlinedWidget(color) {
+  return {
+    borderColor: rgb(...color),
+    backgroundColor: undefined,
+    borderWidth: 1,
+    rotate: degrees(0),
+  };
+}
+
+function widgetLook(name) {
+  const message = MESSAGE_BOXES[name];
+  if (message) return messageWidget(message);
+  const border = esignLook(name)?.borderColor;
+  return border ? outlinedWidget(border) : TRANSPARENT_WIDGET;
+}
+
 function createField(form, pages, name, group, fontsByFamily, warnings) {
   let field;
   try {
@@ -779,8 +797,6 @@ function createField(form, pages, name, group, fontsByFamily, warnings) {
     return;
   }
 
-  const look = MESSAGE_BOXES[name];
-
   group.rects.forEach((placement, index) => {
     const target = pages[placement.page];
     const geometry = {
@@ -788,7 +804,7 @@ function createField(form, pages, name, group, fontsByFamily, warnings) {
       y: placement.rect.y,
       width: placement.rect.width,
       height: placement.rect.height,
-      ...(look ? messageWidget(look) : TRANSPARENT_WIDGET),
+      ...widgetLook(name),
     };
 
     if (group.type === 'radio') {
