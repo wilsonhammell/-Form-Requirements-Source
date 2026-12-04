@@ -129,6 +129,9 @@ try {
 
     $ext = [System.IO.Path]::GetExtension($full).ToLowerInvariant()
     $response.ContentType = if ($types.ContainsKey($ext)) { $types[$ext] } else { 'application/octet-stream' }
+    # Form Menu loads rebuild.html in a sandboxed frame, which has no origin,
+    # so even this folder's own files count as cross origin there.
+    $response.AddHeader('Access-Control-Allow-Origin', '*')
     $bytes = [System.IO.File]::ReadAllBytes($full)
     $response.ContentLength64 = $bytes.Length
     $response.OutputStream.Write($bytes, 0, $bytes.Length)

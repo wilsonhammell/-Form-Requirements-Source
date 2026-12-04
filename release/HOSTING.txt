@@ -27,6 +27,11 @@ WHAT WE ARE ASKING FOR
 5. Read-only access is all that is needed. If access should be limited to
    a specific AD group, that is fine and changes nothing about the app.
 
+6. One response header on every file: Access-Control-Allow-Origin: *
+   Form Menu's Rebuild All Forms button loads rebuild.html in a sandboxed
+   frame, and without the header the browser blocks its files. The
+   included web.config sets it on IIS.
+
 HTTPS is preferred but not required. The app uses no browser API that
 depends on a secure context, so it works over plain HTTP as well.
 

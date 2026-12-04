@@ -70,6 +70,10 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
   // correctly keep their position.
   const systemIndex = buildSystemIndex(systemFields);
   const systemNotes = [];
+  // What export would lose, as short reasons. The notes say the same thing at
+  // length for a person; these are for a caller deciding without one, such as
+  // the bulk rebuild, which skips the form instead.
+  const blockers = [];
   const withSystem = (fields) => {
     const { fields: retyped, corrected } = reconcileSystemTypes(fields, systemIndex);
     if (corrected.length > 0) {
@@ -97,6 +101,7 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
 
     const custom = handWrittenFieldScripts(pdfDoc, complete, systemFields);
     if (custom.length > 0) {
+      blockers.push(`Field scripts of its own: ${custom.join(', ')}`);
       systemNotes.push(
         `Export replaces every field's On Blur, Mouse Down and Mouse Up. These have code of their own, which will be lost: ${custom.join(
           ', '
@@ -130,6 +135,7 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
   // they are.
   const replaced = replacedFunctions(documentScripts);
   if (replaced.length > 0) {
+    blockers.push(`Functions the starter code does not define: ${replaced.join(', ')}`);
     systemNotes.push(
       `This form defines ${replaced.length} function${
         replaced.length === 1 ? '' : 's'
@@ -155,6 +161,7 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
       // same way notes and validation flags are not inferred there.
       markers,
       source: SOURCE.EMBEDDED,
+      blockers,
       notes: [
         `Loaded ${fields.length} field${fields.length === 1 ? '' : 's'} from embedded JSON.`,
         ...systemNotes,
@@ -171,6 +178,7 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
       config: withFieldValues(createConfig(), pdfDoc),
       markers: [],
       source: SOURCE.ACROFORM,
+      blockers,
       notes: [...notes, ...formatNotes, ...systemNotes],
     };
   }
@@ -181,6 +189,7 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
     config: createConfig(),
     markers: [],
     source: SOURCE.FLAT,
+    blockers,
     notes: ['No form fields found, starting empty.', ...systemNotes],
   };
 }

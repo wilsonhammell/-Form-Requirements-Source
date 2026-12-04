@@ -32,6 +32,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # The field lists are meant to be swapped without a rebuild, so make
         # sure a stale copy is never served back.
         self.send_header("Cache-Control", "no-store")
+        # Form Menu loads rebuild.html in a sandboxed frame, which has no
+        # origin, so even this folder's own files count as cross origin there.
+        self.send_header("Access-Control-Allow-Origin", "*")
         super().end_headers()
 
     def log_message(self, fmt, *args):
