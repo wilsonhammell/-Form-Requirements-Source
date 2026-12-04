@@ -103,7 +103,10 @@ CONTENTS
 CLEARANCE.txt               the security review pack
 HOSTING.txt                 the ask for the server team
 index.html                  the app page
-assets/index-*.js           the app, React and pdf-lib
+rebuild.html                the page Form Menu's Rebuild All Forms loads
+assets/index-*.js           the app and React
+assets/rebuild-*.js         the rebuild page's script
+assets/pdfExport-*.js       open, export and pdf-lib, shared by both pages
 assets/pdf.worker.min-*.mjs the PDF renderer's worker
 assets/index-*.css          styles
 dbFields.json               field list (editable)

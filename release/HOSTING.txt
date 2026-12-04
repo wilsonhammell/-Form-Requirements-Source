@@ -95,6 +95,7 @@ files for a named person or group would be useful, though not essential.
 FILES IN THIS PACKAGE
 ---------------------
   index.html                   the page
+  rebuild.html                 the page Form Menu's Rebuild All Forms loads
   assets/                      the compiled app and the PDF engine
   dbFields.json                field list, editable
   systemFields.json            field list, editable
