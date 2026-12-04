@@ -291,6 +291,11 @@ annotation flags 6, hidden plus print. Also as there: the label is green
 (`0 0.502 0`) and the code box has a 1 pt black border, so the caption runs up
 to a visible box.
 
+The pair and the message boxes are **owned looks**: their text colour, border
+and fill are restamped on every export, a form from the source included, only
+where they differ. A label narrower than 97 is widened on open and a flush
+code box moves with it. Fields drawn in Acrobat keep their own look.
+
 `hideESignFields` runs on *every* submission path, not only Remote eSign, so a
 form without the pair used to alert through `getSafeField`. `HAS_ESIGN_FIELDS`,
 derived from what is placed, now guards `hideESignFields`, `showESignFields` and

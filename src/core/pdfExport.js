@@ -47,7 +47,7 @@ import {
 } from './systemFields.js';
 import { isEsignField, esignLook } from './specialFields.js';
 import { embedRequirements } from './pdfEmbed.js';
-import { daMatchesFont, replaceDaFont } from './defaultAppearance.js';
+import { daMatchesFont, replaceDaFont, replaceDaColour, daColour, sameColour } from './defaultAppearance.js';
 import { stripComments } from './pdfComments.js';
 import { installDocumentScripts, installOpenAction, readDocumentScripts } from './pdfScripts.js';
 import {
@@ -220,7 +220,49 @@ function applyFieldSettings(field, group, fontsByFamily, widgets, fromSource) {
   applyFont(field, group, fontsByFamily, fromSource, widgets);
   applyTextLayout(field, group);
   applyBorderWidth(field, group, widgets);
+  applyOwnedLook(field, widgets);
   applyButton(field, group, fontsByFamily);
+}
+
+// Fields whose look the tool fixes rather than the designer: the message boxes
+// and the eSign pair. Restamped every export, a form from the source included,
+// so a change to how one should look reaches every form run back through.
+// Text colour, border colour and fill; null where there is none.
+function ownedLook(name) {
+  const message = MESSAGE_BOXES[name];
+  if (message) {
+    return { color: message.color, borderColor: message.color, backgroundColor: [1, 1, 1] };
+  }
+  const esign = esignLook(name);
+  if (esign) {
+    return { color: esign.color ?? [0, 0, 0], borderColor: esign.borderColor ?? null, backgroundColor: null };
+  }
+  return null;
+}
+
+function applyOwnedLook(field, widgets) {
+  const look = ownedLook(field.getName());
+  if (!look) return;
+  const context = field.acroField.dict.context;
+  // Only what differs is written, so a form that already looks right comes
+  // back exactly as it was.
+  const stamp = (mk, key, want, set) => {
+    const have = key === 'BC' ? mk.getBorderColor() : mk.getBackgroundColor();
+    if (want && !sameColour(have, want)) set(want);
+    if (!want && have) mk.dict.delete(PDFName.of(key));
+  };
+  for (const widget of widgets) {
+    const mk = widget.getOrCreateAppearanceCharacteristics();
+    stamp(mk, 'BC', look.borderColor, (c) => mk.setBorderColor(c));
+    stamp(mk, 'BG', look.backgroundColor, (c) => mk.setBackgroundColor(c));
+    if (!look.borderColor) continue;
+    // Written even where absent, which Acrobat reads as 1, because pdf-lib
+    // reads it as 0 and redraws a hairline.
+    const existing = widget.dict.lookupMaybe(PDFName.of('BS'), PDFDict);
+    const bs = existing ?? context.obj({});
+    bs.set(PDFName.of('W'), PDFNumber.of(1));
+    if (!existing) widget.dict.set(PDFName.of('BS'), bs);
+  }
 }
 
 // Text fields only. The message box and the eSign pair keep the border they are
@@ -279,16 +321,22 @@ function fillOwnedValues(form, groups, config, warnings) {
 // one is put back as it was, see applyFont.
 function drawOwnedAppearances(form, groups, fontsByFamily) {
   const ownedNames = new Set(OWNED_VALUE_FIELDS.map((f) => f.identifier));
+  const owned = (name) => ownedNames.has(name) || !!ownedLook(name);
   for (const [name, group] of groups) {
-    if (group.type !== 'button' && !(group.type === 'text' && ownedNames.has(name))) continue;
+    if (group.type !== 'button' && !(group.type === 'text' && owned(name))) continue;
     const field = form.getFieldMaybe(name);
     const font = fontsByFamily.get(group.type === 'button' ? DEFAULT_FONT.family : group.font.family);
     if (!field || typeOf(field) !== group.type || !font) continue;
 
+    // A border the tool owns is drawn; anything else would come out black.
+    const bordered = !!ownedLook(name)?.borderColor;
     keepingDa(field, field.acroField.getWidgets(), () =>
       group.type === 'button'
         ? field.updateAppearances(font)
-        : field.updateAppearances(font, withoutStroke(defaultTextFieldAppearanceProvider))
+        : field.updateAppearances(
+            font,
+            bordered ? defaultTextFieldAppearanceProvider : withoutStroke(defaultTextFieldAppearanceProvider)
+          )
     );
   }
 }
@@ -714,12 +762,13 @@ function fontDefaultAppearance(font, size, color) {
 // A field from the source PDF keeps the /DA it arrived with unless the font was
 // actually changed. Rebuilding it every time drops the colour, which on a real
 // form is load bearing, the error fields being red and the success one green.
-// A field this tool creates gets black text, or its message box or eSign colour.
+// A field this tool creates gets black text, or its owned colour, see ownedLook,
+// which a field from the source also has put back.
 //
 // widgets must already be lined up with group.rects, see alignWidgets.
 function applyFont(field, group, fontsByFamily, fromSource, widgets) {
   if (!TEXT_RENDERING_TYPES.includes(group.type)) return;
-  const color = MESSAGE_BOXES[field.getName()]?.color ?? esignLook(field.getName())?.color;
+  const color = ownedLook(field.getName())?.color;
 
   widgets.forEach((widget, index) => {
     // A widget past the end keeps the group's font.
@@ -740,10 +789,14 @@ function applyFont(field, group, fontsByFamily, fromSource, widgets) {
 
     // Untouched, so keep the resource name the form used, /Arial rather than
     // our /Helvetica, along with the colour, and leave inheritance alone.
-    if (daMatchesFont(existing, wanted)) return;
-
     // Changed, so swap the font and leave every other operator as it is.
-    write(replaceDaFont(existing, font.name, wanted.size) ?? fontDefaultAppearance(font, wanted.size, color));
+    let da = daMatchesFont(existing, wanted)
+      ? existing
+      : replaceDaFont(existing, font.name, wanted.size) ?? fontDefaultAppearance(font, wanted.size, color);
+
+    // A colour the tool owns is put back unless the form already has it.
+    if (color && !sameColour(daColour(da), color)) da = replaceDaColour(da, color);
+    if (da !== existing) write(da);
   });
 }
 

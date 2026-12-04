@@ -406,6 +406,27 @@ export function completeEsignPair(fields) {
   };
 }
 
+// A label narrower than the tool's, as on every form drawn before it was
+// widened, cuts off the colon. Widened on open, and a code box butted against
+// it moves along so it stays flush. Height and position are left alone.
+export function widenEsignLabel(fields) {
+  const want = ESIGN_PARTS.find((p) => p.key === 'label').width;
+  const label = fields.find((f) => f.name.trim() === 'eSignLBL');
+  if (!label || label.rect.width >= want) return { fields, widened: false };
+
+  const delta = want - label.rect.width;
+  const rightEdge = label.rect.x + label.rect.width;
+  return {
+    fields: fields.map((f) => {
+      if (f.id === label.id) return { ...f, rect: { ...f.rect, width: want } };
+      const flush =
+        f.name.trim() === 'eSign_Code' && f.page === label.page && Math.abs(f.rect.x - rightEdge) <= 1;
+      return flush ? { ...f, rect: { ...f.rect, x: f.rect.x + delta } } : f;
+    }),
+    widened: true,
+  };
+}
+
 // An imported PDF can carry a gap this tool would never create, so this reports
 // what placing cannot prevent after the fact.
 export function specialFieldIssues(fields) {

@@ -51,3 +51,33 @@ export function replaceDaFont(da, resourceName, size) {
   if (!DA_FONT_RE.test(text)) return null;
   return text.replace(DA_FONT_RE, `/${resourceName} ${size} Tf`);
 }
+
+// Fill colour operators: grey, rgb and cmyk.
+const NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)`;
+const DA_COLOUR_RE = new RegExp(
+  String.raw`(?:${NUM}\s+){3}${NUM}\s+k\b|(?:${NUM}\s+){2}${NUM}\s+rg\b|${NUM}\s+g\b`,
+  'g'
+);
+const DA_RGB_RE = new RegExp(String.raw`(${NUM})\s+(${NUM})\s+(${NUM})\s+rg\b`);
+const DA_GREY_RE = new RegExp(String.raw`(?:^|\s)(${NUM})\s+g\b`);
+
+// For a field whose colour the tool owns. The font is left as it is, so a form
+// keeps its /Arial resource.
+export function replaceDaColour(da, [r, g, b]) {
+  const rest = String(da ?? '').replace(DA_COLOUR_RE, ' ').replace(/\s+/g, ' ').trim();
+  return `${r} ${g} ${b} rg${rest ? ` ${rest}` : ''}`;
+}
+
+// The fill colour as rgb, or null when there is none. Grey reads as three equal
+// parts; cmyk is not converted and reads as null.
+export function daColour(da) {
+  const text = String(da ?? '');
+  const rgb = DA_RGB_RE.exec(text);
+  if (rgb) return rgb.slice(1, 4).map(Number);
+  const grey = DA_GREY_RE.exec(text);
+  return grey ? [Number(grey[1]), Number(grey[1]), Number(grey[1])] : null;
+}
+
+// Colours written by hand and by Acrobat differ in the fourth decimal place.
+export const sameColour = (a, b) =>
+  Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.005);

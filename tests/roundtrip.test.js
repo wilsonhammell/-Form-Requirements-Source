@@ -390,6 +390,36 @@ describe('the config values in FORM_ID and FORM_NAME', () => {
     expect(widget('eSign_Code').getBorderStyle().getWidth()).toBe(1);
   });
 
+  it('restamps the eSign look on a form exported before it, and widens the label', async () => {
+    // As the app wrote them before: black label, no border, 93 wide, flush.
+    const old = await exportPdf({
+      originalBytes: await buildFlatForm(),
+      fields: [
+        createField({ name: 'eSignLBL', page: 0, rect: { x: 10, y: 30, width: 93, height: 14 } }),
+        createField({ name: 'eSign_Code', page: 0, rect: { x: 103, y: 30, width: 86, height: 14 } }),
+      ],
+      meta: { config: {} },
+    });
+    const stale = await PDFDocument.load(old.pdfBytes);
+    const staleForm = stale.getForm();
+    staleForm.getTextField('eSignLBL').acroField.getWidgets()[0].dict.set(PDFName.of('DA'), PDFString.of('0 g /Helv 10 Tf'));
+    const code = staleForm.getTextField('eSign_Code').acroField.getWidgets()[0];
+    code.getAppearanceCharacteristics().dict.delete(PDFName.of('BC'));
+    code.getBorderStyle().dict.set(PDFName.of('W'), PDFNumber.of(2));
+    const staleBytes = await stale.save({ updateFieldAppearances: false });
+
+    const reopened = await importPdf(staleBytes, dbIndex);
+    const { pdfBytes } = await exportPdf({ originalBytes: staleBytes, fields: reopened.fields, meta: { config: {} } });
+    const form = (await PDFDocument.load(pdfBytes)).getForm();
+    const label = form.getTextField('eSignLBL').acroField.getWidgets()[0];
+    const box = form.getTextField('eSign_Code').acroField.getWidgets()[0];
+    expect(String(label.dict.get(PDFName.of('DA')))).toBe('(0 0.502 0 rg /Helv 10 Tf)');
+    expect(box.getAppearanceCharacteristics().getBorderColor()).toEqual([0, 0, 0]);
+    expect(box.getBorderStyle().getWidth()).toBe(1);
+    expect(label.getRectangle()).toMatchObject({ x: 10, width: 97 });
+    expect(box.getRectangle()).toMatchObject({ x: 107, width: 86 });
+  });
+
   it('clears one when its box is emptied, and it stays cleared', async () => {
     const first = await exportPdf({
       originalBytes: await buildFlatForm(),
@@ -1138,15 +1168,17 @@ describe('border colour', () => {
   it('stays on a check box, a button, a system field, the eSign code and the message strip', async () => {
     const before = await PDFDocument.load(await borderedForm());
     const out = await exported();
-    for (const name of ['VALID_ID', 'eSign_Code', 'FORM_MESSAGE']) {
-      expect(widgetOf(out, name).getAppearanceCharacteristics().getBorderColor()).toEqual(
-        widgetOf(before, name).getAppearanceCharacteristics().getBorderColor()
-      );
-    }
+    expect(widgetOf(out, 'VALID_ID').getAppearanceCharacteristics().getBorderColor()).toEqual(
+      widgetOf(before, 'VALID_ID').getAppearanceCharacteristics().getBorderColor()
+    );
+    // Owned, so restamped whatever the form carried: the code box black, the
+    // strip the app's red, which the starter code recolours per message.
+    expect(widgetOf(out, 'eSign_Code').getAppearanceCharacteristics().getBorderColor()).toEqual([0, 0, 0]);
+    expect(widgetOf(out, 'eSign_Code').getBorderStyle().getWidth()).toBe(1);
+    expect(widgetOf(out, 'FORM_MESSAGE').getAppearanceCharacteristics().getBorderColor()).toEqual([0.898, 0.133, 0.215]);
     expect(widgetOf(out, 'AGREE').getAppearanceCharacteristics().getBorderColor()).toEqual(GREY);
     expect(widgetOf(out, 'PrintButton').getAppearanceCharacteristics().getBorderColor()).toEqual([0, 0, 0]);
     expect(widgetOf(out, 'PrintButton').getBorderStyle().getWidth()).toBe(1);
-    expect(widgetOf(out, 'FORM_MESSAGE').getAppearanceCharacteristics().getBorderColor()).toEqual(RED);
   });
 });
 

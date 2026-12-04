@@ -25,7 +25,7 @@ import {
 } from './systemFields.js';
 import { extractRequirements } from './pdfEmbed.js';
 import { fontFromDa } from './defaultAppearance.js';
-import { completeEsignPair } from './specialFields.js';
+import { completeEsignPair, widenEsignLabel } from './specialFields.js';
 import { buildButtonIndex } from './signingButtons.js';
 import { readDocumentScripts, decodeScript } from './pdfScripts.js';
 import { readFormatScripts, DATE_PATTERN, CUSTOM, isPlainText } from './fieldFormat.js';
@@ -83,9 +83,13 @@ export async function importPdf(bytes, dbIndex, systemFields = [], buttons = [])
         } the starter code reads as text: ${corrected.join(', ')}.`
       );
     }
-    const { fields: paired, added: pairAdded } = completeEsignPair(retyped);
+    const { fields: completed, added: pairAdded } = completeEsignPair(retyped);
     if (pairAdded.length > 0) {
       systemNotes.push(`Replaced ${pairAdded.join(', ')}, which the Remote eSign pair needs.`);
+    }
+    const { fields: paired, widened } = widenEsignLabel(completed);
+    if (widened) {
+      systemNotes.push('Widened eSignLBL so the colon of Remote eSign Code: shows.');
     }
 
     const crop = pdfDoc.getPage(0)?.getCropBox();

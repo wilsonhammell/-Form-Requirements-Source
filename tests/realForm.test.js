@@ -219,10 +219,30 @@ describeForm('%s', (file) => {
     expect(changed).toEqual([]);
   });
 
+  // The eSign label is widened on open so its colon shows, and the code box
+  // moves along with it. Checked on its own below.
+  const widened = (property, name) => property === 'rect' && ['eSignLBL', 'eSign_Code'].includes(name);
+
+  it('widens the eSign label to 97 and keeps the code box flush against it', () => {
+    const rect = (map, name) => map.get(name)?.[0]?.rect.split(',').map(Number);
+    const [lx, ly, lw, lh] = rect(before, 'eSignLBL') ?? [];
+    if (lx === undefined) return;
+    const [ax, ay, aw, ah] = rect(after, 'eSignLBL');
+    expect([ax, ay, aw, ah]).toEqual([lx, ly, Math.max(lw, 97), lh]);
+    const [cx, cy, cw, ch] = rect(before, 'eSign_Code');
+    expect(rect(after, 'eSign_Code')).toEqual([
+      Math.abs(cx - (lx + lw)) <= 1 ? +(cx + Math.max(0, 97 - lw)).toFixed(2) : cx,
+      cy,
+      cw,
+      ch,
+    ]);
+  });
+
   for (const property of PRESERVED) {
     it(`keeps ${property} on every widget`, () => {
       const changed = [];
       for (const [name, rows] of before) {
+        if (widened(property, name)) continue;
         const other = after.get(name) ?? [];
         const mine = rows.map((r) => r[property]).sort();
         const theirs = other.map((r) => r[property]).sort();
