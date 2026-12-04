@@ -795,29 +795,98 @@ function askPostProcessing() {
         return true;
     }
 
-    var entered = "";
+    var date = pickPostProcessingDate();
 
-    while (true) {
-        entered = app.response({
-            cQuestion: "Enter the Post Processing date (dd-mmm-yyyy):",
-            cTitle: "Post Processing",
-            cDefault: entered
-        });
-
-        if (entered === null) {
-            return false;
-        }
-
-        entered = entered.replace(/^\s+|\s+$/g, "");
-        var date = entered === "" ? null : util.scand("dd-mmm-yyyy", entered);
-
-        if (date) {
-            setFO_TAG(10, util.printd("dd-mmm-yyyy", date));    // Post Processing date
-            return true;
-        }
-
-        app.alert("Enter the date as dd-mmm-yyyy, for example 05-Jan-2027.", 1);
+    if (date === null) {
+        return false;
     }
+
+    setFO_TAG(10, date);                                       // Post Processing date
+    return true;
+}
+
+// Day, month and year drop downs, starting on today. Returns the date as
+// dd-mmm-yyyy, or null when cancelled.
+function pickPostProcessingDate() {
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var today = new Date();
+    var pad = function (n) {
+        return (n < 10 ? "0" : "") + n;
+    };
+
+    // A popup's items are label: number, the one with a positive number selected.
+    var items = function (first, count, selected, label) {
+        var list = {};
+        for (var i = 0; i < count; i++) {
+            list[label(first + i)] = (first + i === selected) ? (i + 1) : -(i + 1);
+        }
+        return list;
+    };
+
+    var picked = function (list) {
+        for (var key in list) {
+            if (list[key] > 0) {
+                return key;
+            }
+        }
+        return "";
+    };
+
+    var read = function (dialog) {
+        var values = dialog.store();
+        return {
+            day: parseInt(picked(values.dayy), 10),
+            month: months.indexOf(picked(values.mnth)),
+            year: parseInt(picked(values.year), 10)
+        };
+    };
+
+    var chosen = null;
+
+    var result = app.execDialog({
+        initialize: function (dialog) {
+            dialog.load({
+                dayy: items(1, 31, today.getDate(), pad),
+                mnth: items(0, 12, today.getMonth(), function (n) { return months[n]; }),
+                year: items(today.getFullYear() - 1, 4, today.getFullYear(), String)
+            });
+        },
+        validate: function (dialog) {
+            var d = read(dialog);
+            var check = new Date(d.year, d.month, d.day);
+
+            if (check.getDate() !== d.day || check.getMonth() !== d.month) {
+                app.alert(months[d.month] + " " + d.year + " has no day " + d.day + ".", 1);
+                return false;
+            }
+            return true;
+        },
+        commit: function (dialog) {
+            var d = read(dialog);
+            chosen = pad(d.day) + "-" + months[d.month] + "-" + d.year;
+        },
+        description: {
+            name: "Post Processing",
+            elements: [{
+                type: "view",
+                elements: [
+                    { type: "static_text", name: "Post Processing date:" },
+                    {
+                        type: "view",
+                        align_children: "align_row",
+                        elements: [
+                            { type: "popup", item_id: "dayy", width: 50 },
+                            { type: "popup", item_id: "mnth", width: 80 },
+                            { type: "popup", item_id: "year", width: 70 }
+                        ]
+                    },
+                    { type: "ok_cancel" }
+                ]
+            }]
+        }
+    });
+
+    return result === "ok" ? chosen : null;
 }
 
 function commonSubmitTags() {

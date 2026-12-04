@@ -234,58 +234,84 @@ describe('the Admin Queue tag', () => {
   });
 });
 
-// Slot 10 is the Post Processing date. app and util are Acrobat's, stubbed with
-// scripted answers. alert returns 4 for Yes and 3 for No.
-function postProcessing({ ticked = true, answer = 4, responses = [] } = {}) {
+// Slot 10 is the Post Processing date. app is Acrobat's, stubbed: alert returns
+// 4 for Yes and 3 for No, and the dialog is run through initialize, then one
+// attempt per pick. A pick names the labels to select, null cancels.
+function postProcessing({ ticked = true, answer = 4, picks = [{}] } = {}) {
   const fields = { FO_DATA_LINE: { value: 'a#b#c#d#e#f#g#h#i#j#x#k' } };
-  const asked = { alerts: [], prompts: 0 };
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const asked = { alerts: [], dialogs: 0, loaded: null };
   const app = {
     alert: (a) => { asked.alerts.push(a); return typeof a === 'object' ? answer : undefined; },
-    response: () => { asked.prompts += 1; return responses.shift() ?? null; },
-  };
-  const util = {
-    scand: (_, text) => {
-      const m = /^(\d{1,2})-([a-z]{3})-(\d{4})$/i.exec(text);
-      const month = m && months.findIndex((n) => n.toLowerCase() === m[2].toLowerCase());
-      return m && month >= 0 ? new Date(Number(m[3]), month, Number(m[1])) : null;
+    execDialog: (d) => {
+      asked.dialogs += 1;
+      d.initialize({ load: (o) => { asked.loaded = o; } });
+      for (const pick of picks) {
+        if (pick === null) return 'cancel';
+        const values = Object.fromEntries(Object.entries(asked.loaded).map(([id, list]) => [
+          id,
+          id in pick
+            ? Object.fromEntries(Object.entries(list).map(([k, v]) => [k, k === pick[id] ? Math.abs(v) : -Math.abs(v)]))
+            : list,
+        ]));
+        const dialog = { store: () => values };
+        if (d.validate(dialog)) {
+          d.commit(dialog);
+          return 'ok';
+        }
+      }
+      return 'cancel';
     },
-    printd: (_, d) => `${String(d.getDate()).padStart(2, '0')}-${months[d.getMonth()]}-${d.getFullYear()}`,
   };
   const factory = new Function(
     'POST_PROCESSING',
     '__fields',
     'app',
-    'util',
     `${helperScript()}
      getSafeField = function (n) { return __fields[n] || null; };
      return askPostProcessing();`
   );
-  const go = factory(ticked, fields, app, util);
+  const go = factory(ticked, fields, app);
   return { go, slot: fields.FO_DATA_LINE.value.split('#')[10], ...asked };
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const selected = (list) => Object.keys(list).find((k) => list[k] > 0);
+
 describe('the Post Processing prompt', () => {
   it('asks nothing when Post Processing is not ticked', () => {
-    expect(postProcessing({ ticked: false })).toMatchObject({ go: true, slot: 'x', alerts: [], prompts: 0 });
+    expect(postProcessing({ ticked: false })).toMatchObject({ go: true, slot: 'x', alerts: [], dialogs: 0 });
   });
 
   it('submits without a date on No', () => {
-    expect(postProcessing({ answer: 3 })).toMatchObject({ go: true, slot: 'x', prompts: 0 });
+    expect(postProcessing({ answer: 3 })).toMatchObject({ go: true, slot: 'x', dialogs: 0 });
   });
 
-  it('writes the date to slot 10 on Yes', () => {
-    expect(postProcessing({ responses: ['5-jan-2027'] })).toMatchObject({ go: true, slot: '05-Jan-2027' });
+  it('offers day, month and year drop downs starting on today', () => {
+    const now = new Date();
+    const { loaded, slot } = postProcessing();
+    expect(Object.keys(loaded.dayy)).toHaveLength(31);
+    expect(Object.keys(loaded.mnth)).toEqual(MONTHS);
+    expect(Object.keys(loaded.year)).toEqual([0, 1, 2, 3].map((i) => String(now.getFullYear() - 1 + i)));
+    expect(selected(loaded.mnth)).toBe(MONTHS[now.getMonth()]);
+    const today = `${String(now.getDate()).padStart(2, '0')}-${MONTHS[now.getMonth()]}-${now.getFullYear()}`;
+    expect(slot).toBe(today);
   });
 
-  it('asks again until the date reads as one', () => {
-    const run = postProcessing({ responses: ['tomorrow', ' ', '12-Mar-2027'] });
-    expect(run).toMatchObject({ go: true, slot: '12-Mar-2027', prompts: 3 });
-    expect(run.alerts).toHaveLength(3);
+  it('writes the picked date to slot 10 as dd-mmm-yyyy', () => {
+    const year = String(new Date().getFullYear() + 1);
+    expect(postProcessing({ picks: [{ dayy: '04', mnth: 'Dec', year }] }))
+      .toMatchObject({ go: true, slot: `04-Dec-${year}` });
+  });
+
+  it('keeps the dialog open on a day the month does not have', () => {
+    const year = String(new Date().getFullYear() + 1);
+    const run = postProcessing({ picks: [{ dayy: '31', mnth: 'Feb', year }, { dayy: '28', mnth: 'Feb', year }] });
+    expect(run).toMatchObject({ go: true, slot: `28-Feb-${year}` });
+    expect(run.alerts).toHaveLength(2);
   });
 
   it('cancels the submission when the date is cancelled', () => {
-    expect(postProcessing({ responses: [null] })).toMatchObject({ go: false, slot: 'x' });
+    expect(postProcessing({ picks: [null] })).toMatchObject({ go: false, slot: 'x' });
   });
 });
 
