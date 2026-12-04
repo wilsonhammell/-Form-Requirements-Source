@@ -99,6 +99,7 @@ export const CHANNEL_STEPS = {
       ['View FO completed form under member browse'],
       ['Review all placeholders for signing'],
       ['Form saved to TRO'],
+      ['OneSpan evidence summary stored under TRO'],
     ],
   },
   PrintButton: {
