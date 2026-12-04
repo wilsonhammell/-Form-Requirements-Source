@@ -410,8 +410,9 @@ must-fix in the tool.
 
 ### Free text, on purpose
 
-Nothing constrains the role. The five entries in `SIGNING_ROLES` are FileOptics
-signing roles and cover none of the people this is actually for. The value is a
+Nothing constrains the role. The five FileOptics signing roles (TRO, OWN,
+SIGN and the two authorized signatory roles) cover none of the people this is
+actually for. The value is a
 plain string, so a suggestion list added later would read what is already stored
 rather than migrate it.
 
@@ -1644,13 +1645,12 @@ line rather than every name.
 
 ## Out of scope for this build
 
-**Initial field values, apart from three.** The real form ships 15 fields carrying
+**Initial field values, apart from four.** The real form ships 15 fields carrying
 a value, from constants like `VALID_ID` = `1` to per-form ones like `FORM_ID` and
-`PACK_TYPE`. Only `FORM_ID` and `FORM_NAME` are set here, from Config, and `PACK`,
-always `1of1`. The rest
-are the downstream filler's job, the same as the data line, and its list covers
-the static ones too, such as `eSignLBL` = `Remote eSign Code:` and the
-`DNA_REQ` message, which are captions rather than data.
+`PACK_TYPE`. Only `FORM_ID` and `FORM_NAME` are set here, from Config, `PACK`,
+always `1of1`, and `eSignLBL`, always `Remote eSign Code:`, since the filler does
+not set it. The rest are the downstream filler's job, the same as the data line,
+including the `DNA_REQ` message.
 
 The submit messages are the exception, and moved the other way. `SUBMIT_SUCCESS`
 and `SUBMIT_FAILED` used to carry their text as a shipped value; one shared

@@ -8,11 +8,10 @@
 // A step is [label, note]. The label goes in the Form Field column and the note,
 // where there is one, in Logic, matching how the existing sheets read.
 
-import { DATE_PATTERN } from './fieldFormat.js';
-
-// Rows 2 to 12 of every sheet. Every one is filled from Config, named here by
-// the entry it reads, so nothing in this block is guessed. A filled in guess
-// would be taken for a checked fact.
+// The rows under Config Item at the top of every sheet. Every one is filled
+// from Config, named here by the entry it reads, or from the buttons placed, so
+// nothing in this block is guessed. A filled in guess would be taken for a
+// checked fact.
 export const METADATA_ROWS = [
   { label: 'Post Processing Req’d', from: 'postProcessing' },
   { label: 'Admin Q Req’d', from: 'adminQueue' },
@@ -24,7 +23,9 @@ export const METADATA_ROWS = [
   { label: 'Form Menu Group(s)', from: 'formMenuGroups' },
   { label: 'Product Codes', from: 'productCodes' },
   { label: 'Membership Type', from: 'formType', note: 'Person, Organization or Combined' },
-  // Free text, so it sits in the wide Logic column.
+  // The signing channels the form offers, from the buttons placed.
+  { label: 'Buttons', channels: true },
+  // Free text, so it sits in the Logic column.
   { label: 'Notes', from: 'notes', inLogic: true },
 ];
 
@@ -36,6 +37,7 @@ export const CHANNEL_STEPS = {
     steps: [
       ['Phone Auth Button on Form'],
       ['Signing Field is Editable'],
+      ['__Save Validations'],
       ['Validated all Save Validations'],
       ['Signature Save Validation'],
       ['__Fileoptics'],
@@ -55,6 +57,7 @@ export const CHANNEL_STEPS = {
     title: 'In-Branch eSign',
     steps: [
       ['In-Branch eSign Button on Form'],
+      ['__Save Validations'],
       ['Validated all Save Validations'],
       ['__Fileoptics'],
       ['Form found in Pending In-Branch eSign Queue', '*All signers'],
@@ -80,6 +83,7 @@ export const CHANNEL_STEPS = {
     title: 'Remote eSign',
     steps: [
       ['Remote eSign Button on Form'],
+      ['__Save Validations'],
       ['Validated all Save Validations'],
       ['__Fileoptics'],
       ['Signing Email from One Span Rec’d', '*All signers'],
@@ -116,6 +120,7 @@ export const CHANNEL_STEPS = {
     title: 'Submit for Processing',
     steps: [
       ['Submit for Processing Button on Form'],
+      ['__Save Validations'],
       ['Validated all Save Validations'],
       ['__Fileoptics'],
       ['Form landed in Post Processing if applicable'],
@@ -152,34 +157,6 @@ export const CHANNEL_ORDER = [
   'SaveButton',
 ];
 
-// [label, value, note]. Two of these this tool does know, the font and the date
-// format, and both are stated rather than left blank because they are properties
-// of what it produces.
-export const STANDARD_REQUIREMENTS = [
-  ['Error Message', 'Developers', 'Error: Your FileOpticsLibro.js file is missing. Open a ServiceNow ticket and assign to Service Desk'],
-  ['New Data Feed Table', 'Developers', 'Address primary/secondary - primary & secondary ID (joint mbr)'],
-  ['File Size', 'Developers', 'pdf resize - reduce file size'],
-  ['Add Validation Function', 'Developers'],
-  ['Tab Order', 'Developers', 'Confirm "tab" order makes sense within document'],
-  ['"Check" in optional', 'Developers', 'Standard "Check" to be used in optional areas'],
-  ['Verify Request User Logic', 'Developers', 'Accomodates the SAF Account'],
-  ['Update Data Line with Details', 'BAs', 'Confirm data Line Doc has updated Tag, Cabinet and Folder'],
-  ['Document View', '', 'form loads at 100%'],
-  ['Document Font', 'Arial Size 10'],
-  ['Date Format', DATE_PATTERN, '*All dates on forms should reflect this format'],
-  ['Form Generation', '', 'Membership or Account Level'],
-  ['Product Load Validations', 'Link to Product Listing'],
-  ['Organization Not Applicable Message', '(applicable for Person only forms)'],
-];
-
-export const SIGNING_ROLES = [
-  'Tax Reported for Owner (TRO)',
-  'Non Tax Owner (OWN)',
-  'Non Tax Signer (SIGN)',
-  'Auth Sign Role at Organization Level',
-  'Authorized Signatory @ Account Level',
-];
-
 // [label, value, note, channel]. A row with a channel appears only when the
 // form offers that channel.
 export const POST_PRODUCTION = [
@@ -192,9 +169,13 @@ export const POST_PRODUCTION = [
   ['Confirm Print Functionality', 'Required Fields Triggered with Print Button', '', 'PrintButton'],
 ];
 
+// [label, note]. The note goes in Logic.
 export const FINAL_SIGN_OFF = [
   ['Load Validations', 'Validate All LOAD Validations'],
   ['Form Field Validations', 'Editable Vs Read Only'],
+  ['Tab Order', 'Confirm "tab" order makes sense within document'],
+  ['Document View', 'form loads at 100%'],
+  ['Document Font', 'Arial Size 10'],
 ];
 
 // Which test columns a form gets, from its membership type. A combined form is

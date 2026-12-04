@@ -19,6 +19,9 @@ const systemIndex = buildSystemIndex([
 
 const at = (x, y, page = 0) => ({ page, rect: { x, y, width: 100, height: 18 } });
 
+const withButtons = (names) =>
+  names.map((name) => createField({ name, type: 'button', ...at(50, 100) }));
+
 function doc(fields, config = {}) {
   return serializeDocument(fields, { config: createConfig(config) });
 }
@@ -42,7 +45,9 @@ async function read(bytes) {
     });
     return out;
   };
-  return { book, sheet, cells, column };
+  // The field table's own header, below the config block.
+  const fieldHeader = () => column(6).find(([, v]) => v === 'Field')?.[0];
+  return { book, sheet, cells, column, fieldHeader };
 }
 
 describe('which fields reach the table', () => {
@@ -140,9 +145,22 @@ describe('which fields reach the table', () => {
 });
 
 describe('the workbook', () => {
-  it('writes the header the existing documents use', async () => {
+  it('heads the config block with its own three columns', async () => {
     const { cells } = await read(await requirementsWorkbookBytes({ doc: doc([]), buttons: BUTTONS }));
     const header = cells(1);
+    expect(header[1]).toBe('Future Enhancement Notes');
+    expect([header[6], header[7], header[8]]).toEqual(['Config Item', 'Config Details', 'Logic']);
+    expect(Object.keys(header).map(Number).filter((c) => c > 8)).toEqual([]);
+  });
+
+  it('writes the field table header below the config block', async () => {
+    const { cells, fieldHeader, column } = await read(
+      await requirementsWorkbookBytes({ doc: doc([]), buttons: BUTTONS })
+    );
+    const notesRow = column(6).find(([, v]) => v === 'Notes')[0];
+    // One blank row after the config block.
+    expect(fieldHeader()).toBe(notesRow + 2);
+    const header = cells(fieldHeader());
     expect(header[1]).toBe('Future Enhancement Notes');
     expect(header[6]).toBe('Field');
     expect(header[7]).toBe('Form Field');
@@ -199,9 +217,6 @@ describe('the workbook', () => {
 });
 
 describe('the signing sections', () => {
-  const withButtons = (names) =>
-    names.map((name) => createField({ name, type: 'button', ...at(50, 100) }));
-
   it('expands only the channels the form offers', async () => {
     const { column } = await read(
       await requirementsWorkbookBytes({
@@ -246,7 +261,7 @@ describe('the signing sections', () => {
     expect(column(7).map(([, v]) => v)).not.toContain('Submit for Processing Button on Form');
   });
 
-  it('sets Fileoptics in Form Field, Save Validations and Signing Placeholders as plain steps', async () => {
+  it('sets Save Validations and Fileoptics as sub headings in Form Field, with no Signing Placeholders heading', async () => {
     const { sheet, column } = await read(
       await requirementsWorkbookBytes({
         doc: doc(withButtons(['DigitalSignatureButton'])),
@@ -259,11 +274,15 @@ describe('the signing sections', () => {
     for (const gone of ['Save Validations', 'Signing Placeholders', 'Fileoptics']) {
       expect(fieldCol).not.toContain(gone);
     }
+    expect(column(7).map(([, v]) => v)).not.toContain('Signing Placeholders');
     const rowOf = (text) => column(7).find(([, v]) => v === text)[0];
-    const fo = sheet.getRow(rowOf('Fileoptics'));
-    expect(fo.getCell(6).fill?.fgColor).toBeUndefined();
-    expect(fo.getCell(7).fill.fgColor).toBeDefined();
-    expect(fo.getCell(7).font.bold).toBe(true);
+    for (const heading of ['Save Validations', 'Fileoptics']) {
+      const row = sheet.getRow(rowOf(heading));
+      expect(row.getCell(6).fill?.fgColor).toBeUndefined();
+      expect(row.getCell(7).fill.fgColor).toBeDefined();
+      expect(row.getCell(7).font.bold).toBe(true);
+    }
+    expect(rowOf('Validated all Save Validations')).toBe(rowOf('Save Validations') + 1);
     for (const plain of ['Validated all Save Validations', 'Review all placeholders for signing']) {
       const cell = sheet.getRow(rowOf(plain)).getCell(7);
       expect(cell.fill?.fgColor).toBeUndefined();
@@ -354,17 +373,17 @@ describe('the test columns', () => {
     const combined = await read(
       await requirementsWorkbookBytes({ doc: doc([], { formType: 'combined' }), buttons: BUTTONS })
     );
-    expect(combined.cells(1)[13]).toBe('Development Test: MEM#');
-    expect(combined.cells(1)[14]).toBe('Development Test: Org#');
-    expect(combined.cells(1)[15]).toBe('BA Testing: MEM#');
-    expect(combined.cells(1)[16]).toBe('BA Testing: Org#');
+    expect(combined.cells(combined.fieldHeader())[13]).toBe('Development Test: MEM#');
+    expect(combined.cells(combined.fieldHeader())[14]).toBe('Development Test: Org#');
+    expect(combined.cells(combined.fieldHeader())[15]).toBe('BA Testing: MEM#');
+    expect(combined.cells(combined.fieldHeader())[16]).toBe('BA Testing: Org#');
 
     const person = await read(
       await requirementsWorkbookBytes({ doc: doc([], { formType: 'person' }), buttons: BUTTONS })
     );
-    expect(person.cells(1)[13]).toBe('Development Test: MEM#');
-    expect(person.cells(1)[14]).toBe('BA Testing: MEM#');
-    expect(person.cells(1)[15]).toBeUndefined();
+    expect(person.cells(person.fieldHeader())[13]).toBe('Development Test: MEM#');
+    expect(person.cells(person.fieldHeader())[14]).toBe('BA Testing: MEM#');
+    expect(person.cells(person.fieldHeader())[15]).toBeUndefined();
   });
 });
 
@@ -405,21 +424,37 @@ describe('the metadata block', () => {
     expect(valueOf('Admin Q Req’d')).toBe('No');
     expect(valueOf('Support Services Q Req’d')).toBe('Yes');
     expect(valueOf('Notes')).toBeNull();
-    expect(sheet.getRow(rowOf('Notes')).getCell(10).value).toBe('Replaces the 2019 version.\nCheck with Lending.');
-    expect(sheet.getRow(rowOf('Notes')).getCell(10).fill?.fgColor?.argb).toBe('FFFFFF00');
+    // Logic is the third config column.
+    expect(sheet.getRow(rowOf('Notes')).getCell(8).value).toBe('Replaces the 2019 version.\nCheck with Lending.');
+    expect(sheet.getRow(rowOf('Notes')).getCell(8).fill?.fgColor?.argb).toBe('FFFFFF00');
+    expect(sheet.getRow(rowOf('Membership Type')).getCell(8).value).toBe('Person, Organization or Combined');
+    expect(sheet.getRow(rowOf('Membership Type')).getCell(10).value).toBeNull();
   });
 
   it('leaves the Notes cell unshaded when there is no note', async () => {
     const { sheet, rowOf } = await rowsOf();
-    expect(sheet.getRow(rowOf('Notes')).getCell(10).fill?.fgColor?.argb).toBeUndefined();
+    expect(sheet.getRow(rowOf('Notes')).getCell(8).fill?.fgColor?.argb).toBeUndefined();
   });
 
   it('lists the product codes above the membership type', async () => {
     const { sheet, rowOf } = await rowsOf({ productCodes: ['100', '205'] });
     expect(sheet.getRow(rowOf('Product Codes')).getCell(7).value).toBe('100, 205');
     expect(rowOf('Membership Type')).toBe(rowOf('Product Codes') + 1);
-    // The standard row stays the link.
-    expect(sheet.getRow(rowOf('Product Load Validations')).getCell(7).value).toBe('Link to Product Listing');
+  });
+
+  it('lists the signing channels placed under Buttons, above Notes', async () => {
+    const { column, sheet } = await read(
+      await requirementsWorkbookBytes({
+        doc: doc(withButtons(['RemoteESignButton', 'PhoneAuthButton'])),
+        buttons: BUTTONS,
+        systemIndex,
+        buttonIndex,
+      })
+    );
+    const rowOf = (label) => column(6).find(([, v]) => v === label)?.[0];
+    expect(rowOf('Buttons')).toBe(rowOf('Membership Type') + 1);
+    expect(rowOf('Notes')).toBe(rowOf('Buttons') + 1);
+    expect(sheet.getRow(rowOf('Buttons')).getCell(7).value).toBe('Phone Auth, Remote eSign');
   });
 
   it('runs FO Form ID, FO Form Description then Form Name', async () => {
@@ -475,11 +510,49 @@ describe('the page pictures', () => {
 });
 
 describe('how it reads', () => {
-  it('freezes the header so it follows you down', async () => {
-    // The table runs to a hundred and forty rows. The originals freeze row one
-    // for the same reason.
+  it('freezes nothing, since the sheet has two headers', async () => {
     const { sheet } = await read(await requirementsWorkbookBytes({ doc: doc([]), buttons: BUTTONS }));
-    expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
+    expect((sheet.views ?? []).some((v) => v.state === 'frozen')).toBe(false);
+  });
+
+  it('runs config, field table, Final Overview, Signing Authorization, then Post Production', async () => {
+    const { column, fieldHeader } = await read(
+      await requirementsWorkbookBytes({
+        doc: doc([createField({ name: 'ONE', ...at(50, 700) }), ...withButtons(['PhoneAuthButton'])]),
+        buttons: BUTTONS,
+        systemIndex,
+        buttonIndex,
+      })
+    );
+    const col6 = column(6);
+    const rowOf = (text) => col6.find(([, v]) => v === text)?.[0];
+    const order = [
+      rowOf('FO Processing'),
+      fieldHeader(),
+      rowOf('Field Name colours'),
+      column(12).find(([, v]) => v === 'ONE')[0],
+      rowOf('Final Overview Sign Off'),
+      rowOf('Signing Authorization'),
+      rowOf('Post Production Testing'),
+    ];
+    expect(order.every(Boolean)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const gone of ['Standard Requirements', 'Signing Requirements', 'FileOptics Optional Signer', 'Date Format']) {
+      expect(col6.map(([, v]) => v)).not.toContain(gone);
+    }
+  });
+
+  it('puts the Final Overview checks in Logic, with Tab Order, Document View and Document Font', async () => {
+    const { column, sheet } = await read(await requirementsWorkbookBytes({ doc: doc([]), buttons: BUTTONS }));
+    const start = column(6).find(([, v]) => v === 'Final Overview Sign Off')[0];
+    const rows = [1, 2, 3, 4, 5].map((i) => sheet.getRow(start + i));
+    expect(rows.map((r) => [r.getCell(6).value, r.getCell(7).value, r.getCell(10).value])).toEqual([
+      ['Load Validations', null, 'Validate All LOAD Validations'],
+      ['Form Field Validations', null, 'Editable Vs Read Only'],
+      ['Tab Order', null, 'Confirm "tab" order makes sense within document'],
+      ['Document View', null, 'form loads at 100%'],
+      ['Document Font', null, 'Arial Size 10'],
+    ]);
   });
 
   it('fits the picture inside the band rather than over the table', async () => {
@@ -511,7 +584,7 @@ describe('how it reads', () => {
 
     let sectionRow = null;
     sheet.eachRow((row, n) => {
-      if (row.getCell(6).value === 'Standard Requirements') sectionRow = n;
+      if (row.getCell(6).value === 'Final Overview Sign Off') sectionRow = n;
     });
     expect(sectionRow).toBeTruthy();
     expect(sheet.getRow(sectionRow).getCell(6).fill?.fgColor?.argb).toBeTruthy();

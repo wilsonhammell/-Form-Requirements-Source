@@ -17,8 +17,6 @@ import {
   METADATA_ROWS,
   CHANNEL_STEPS,
   CHANNEL_ORDER,
-  STANDARD_REQUIREMENTS,
-  SIGNING_ROLES,
   POST_PRODUCTION,
   FINAL_SIGN_OFF,
   testColumns,
@@ -26,6 +24,9 @@ import {
 
 // The picture band, then the table.
 const COL = { section: 6, label: 7, load: 8, save: 9, logic: 10, comment: 12, test: 13 };
+// The config block at the top has its own header, with Logic in the third
+// column rather than over the field table's Logic.
+const CONFIG_LOGIC = COL.load;
 
 // A picture wider than the band covers the table, which is what happened when
 // it was sized in points.
@@ -238,30 +239,29 @@ export function buildRequirementsWorkbook({
     ...testHeaders.map(() => ({ width: 20 })),
   ];
 
-  // Follows you down, as the originals do and as a table this long needs.
-  sheet.views = [{ state: 'frozen', ySplit: 1 }];
-
   const lastCol = COL.test + testHeaders.length - 1;
 
-  const header = sheet.getRow(1);
-  header.getCell(1).value = 'Future Enhancement Notes';
-  sheet.mergeCells(1, 1, 1, 5);
-  header.getCell(COL.section).value = 'Field';
-  header.getCell(COL.label).value = 'Form Field';
-  header.getCell(COL.load).value = 'Load Validation';
-  header.getCell(COL.save).value = 'Save Validation';
-  header.getCell(COL.logic).value = 'Logic';
-  header.getCell(COL.comment).value = 'Field Name';
-  testHeaders.forEach((text, i) => (header.getCell(COL.test + i).value = text));
-  for (const col of [1, COL.section, COL.label, COL.load, COL.save, COL.logic, COL.comment,
-    ...testHeaders.map((_, i) => COL.test + i)]) {
-    const cell = header.getCell(col);
-    cell.font = { bold: true, color: { argb: INK.headerText } };
-    fill(cell, INK.header);
-    cell.alignment = { vertical: 'middle', wrapText: true };
-    edged(cell);
-  }
-  header.height = 26;
+  // Not frozen. The field table has its own header further down, and a frozen
+  // config header over it would label the wrong columns.
+  const headerRow = (row, cells) => {
+    row.getCell(1).value = 'Future Enhancement Notes';
+    sheet.mergeCells(row.number, 1, row.number, 5);
+    for (const [col, text] of cells) row.getCell(col).value = text;
+    for (const col of [1, ...cells.map(([col]) => col)]) {
+      const cell = row.getCell(col);
+      cell.font = { bold: true, color: { argb: INK.headerText } };
+      fill(cell, INK.header);
+      cell.alignment = { vertical: 'middle', wrapText: true };
+      edged(cell);
+    }
+    row.height = 26;
+  };
+
+  headerRow(sheet.getRow(1), [
+    [COL.section, 'Config Item'],
+    [COL.label, 'Config Details'],
+    [CONFIG_LOGIC, 'Logic'],
+  ]);
 
   let at = 2;
   const write = (section, label, load, save, logic) => {
@@ -295,77 +295,39 @@ export function buildRequirementsWorkbook({
     at += 1;
   };
 
-  heading('FO Processing');
-  // Every row here is set in Config, so nothing is guessed and nothing is left
-  // blank. A filled in guess would be read as a checked fact.
-  const config = doc?.config ?? {};
-  for (const { label, from, note, inLogic } of METADATA_ROWS) {
-    const value = metadataValue(config[from]);
-    const row = edgedRow(inLogic ? write(label, '', '', '', value) : write(label, value, '', '', note ?? ''));
-    // Yellow so a note left in Config is not missed.
-    if (inLogic && value) fill(row.getCell(COL.logic), INK.note);
-  }
-
-  blank();
-  heading('Signing Authorization');
   const placed = new Set((doc?.fields ?? []).map((f) => (f.name ?? '').trim()));
   const offered = new Set(
     buttons.filter((b) => placed.has(b.identifier)).map((b) => b.identifier)
   );
+  const offeredChannels = CHANNEL_ORDER.filter((id) => offered.has(id));
 
-  // Queue rows appear only when Config says the form goes to that queue.
-  const queueRows = {
-    'Form landed in Post Processing if applicable': 'postProcessing',
-    'Form landed in Admin Q if applicable': 'adminQueue',
-    'Form landed in Support Services Q if applicable': 'supportServices',
-  };
-  const writeSteps = (steps) => {
-    for (const [label, note] of steps) {
-      if (queueRows[label] && !config[queueRows[label]]) continue;
-      // A double underscore marks a sub heading inside a channel. It sits in the
-      // Form Field column and is shaded from there, leaving the Field cell plain.
-      if (label.startsWith('__')) {
-        band(write('', label.slice(2), '', '', note ?? ''), {
-          shade: INK.subSection,
-          bold: true,
-          shadeFrom: COL.label,
-        });
-      }
-      else edgedRow(write('', label, '', '', note ?? ''));
-    }
-  };
-
-  // Only the channels the form offers. A bare heading for one it does not
-  // offer read as though it were there.
-  for (const identifier of CHANNEL_ORDER) {
-    if (!offered.has(identifier)) continue;
-    const channel = CHANNEL_STEPS[identifier];
-    subHeading(write(channel.title));
-    writeSteps(channel.steps);
+  heading('FO Processing');
+  // Every row here is set in Config or by the buttons placed, so nothing is
+  // guessed. A filled in guess would be read as a checked fact.
+  const config = doc?.config ?? {};
+  for (const { label, from, note, inLogic, channels } of METADATA_ROWS) {
+    const value = channels
+      ? offeredChannels.map((id) => CHANNEL_STEPS[id].title).join(', ')
+      : metadataValue(config[from]);
+    const row = write(label, inLogic ? '' : value);
+    const logic = inLogic ? value : note ?? '';
+    if (logic) row.getCell(CONFIG_LOGIC).value = logic;
+    edgedRow(row);
+    // Yellow so a note left in Config is not missed.
+    if (inLogic && value) fill(row.getCell(CONFIG_LOGIC), INK.note);
   }
 
   blank();
-  heading('Standard Requirements');
-  for (const [label, value, note] of STANDARD_REQUIREMENTS) edgedRow(write(label, value ?? '', '', '', note ?? ''));
-
-  blank();
-  heading('Signing Requirements');
-  subHeading(write('Applicable Roles for Signing'));
-  for (const role of SIGNING_ROLES) edgedRow(write('', role));
-  edgedRow(write('FileOptics Optional Signer', 'if applicable', '', '', 'Update required on Optional Signing Label'));
-
-  blank();
-  heading('Post Production Testing');
-  for (const [label, value, note, channel] of POST_PRODUCTION) {
-    if (channel && !offered.has(channel)) continue;
-    edgedRow(write(label, value ?? '', '', '', note ?? ''));
-  }
-
-  blank();
-  heading('Final Overview Sign Off');
-  for (const [label, value] of FINAL_SIGN_OFF) edgedRow(write(label, value));
-
-  blank();
+  headerRow(sheet.getRow(at), [
+    [COL.section, 'Field'],
+    [COL.label, 'Form Field'],
+    [COL.load, 'Load Validation'],
+    [COL.save, 'Save Validation'],
+    [COL.logic, 'Logic'],
+    [COL.comment, 'Field Name'],
+    ...testHeaders.map((text, i) => [COL.test + i, text]),
+  ]);
+  at += 1;
 
   // Nothing else on the sheet says what the colours mean.
   const key = write('Field Name colours');
@@ -468,6 +430,49 @@ export function buildRequirementsWorkbook({
     // The block is at least as tall as its picture, so the next page's picture
     // starts below this one rather than over its lower half.
     if (image) at = Math.max(at, start + Math.ceil((image.height * scale) / ROW_HEIGHT_PX));
+  }
+
+  blank();
+  heading('Final Overview Sign Off');
+  for (const [label, note] of FINAL_SIGN_OFF) edgedRow(write(label, '', '', '', note));
+
+  blank();
+  heading('Signing Authorization');
+  // Queue rows appear only when Config says the form goes to that queue.
+  const queueRows = {
+    'Form landed in Post Processing if applicable': 'postProcessing',
+    'Form landed in Admin Q if applicable': 'adminQueue',
+    'Form landed in Support Services Q if applicable': 'supportServices',
+  };
+  const writeSteps = (steps) => {
+    for (const [label, note] of steps) {
+      if (queueRows[label] && !config[queueRows[label]]) continue;
+      // A double underscore marks a sub heading inside a channel. It sits in the
+      // Form Field column and is shaded from there, leaving the Field cell plain.
+      if (label.startsWith('__')) {
+        band(write('', label.slice(2), '', '', note ?? ''), {
+          shade: INK.subSection,
+          bold: true,
+          shadeFrom: COL.label,
+        });
+      }
+      else edgedRow(write('', label, '', '', note ?? ''));
+    }
+  };
+
+  // Only the channels the form offers. A bare heading for one it does not
+  // offer read as though it were there.
+  for (const identifier of offeredChannels) {
+    const channel = CHANNEL_STEPS[identifier];
+    subHeading(write(channel.title));
+    writeSteps(channel.steps);
+  }
+
+  blank();
+  heading('Post Production Testing');
+  for (const [label, value, note, channel] of POST_PRODUCTION) {
+    if (channel && !offered.has(channel)) continue;
+    edgedRow(write(label, value ?? '', '', '', note ?? ''));
   }
 
   for (const image of pageImages) {
