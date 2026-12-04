@@ -361,6 +361,18 @@ describe('the config values in FORM_ID and FORM_NAME', () => {
       .toContain(shown('1of1'));
   });
 
+  it('always writes and draws the Remote eSign caption in eSignLBL', async () => {
+    const { pdfBytes } = await exportPdf({
+      originalBytes: await buildFlatForm(),
+      fields: [createField({ name: 'eSignLBL', page: 0, rect: { x: 10, y: 30, width: 93, height: 14 } })],
+      meta: { config: {} },
+    });
+    expect(await textOf(pdfBytes, 'eSignLBL')).toBe('Remote eSign Code:');
+    const out = await PDFDocument.load(pdfBytes);
+    expect(appearanceOf(out, out.getForm().getTextField('eSignLBL').acroField.getWidgets()[0]))
+      .toContain(shown('Remote eSign Code:'));
+  });
+
   it('clears one when its box is emptied, and it stays cleared', async () => {
     const first = await exportPdf({
       originalBytes: await buildFlatForm(),

@@ -62,13 +62,15 @@ function messageBoxRect(box, [x0, y0, x1, y1]) {
   return { x, y: y1 - MESSAGE_MARGIN.top, width, height: box.height };
 }
 
-// The system fields whose value export writes rather than the filler, each read
-// from a config entry or fixed. Every example form carries FORM_ID and
-// FORM_NAME, as K_COV and Coverdraft Protection.
+// The fields whose value export writes rather than the filler, each read from a
+// config entry or fixed. Every example form carries FORM_ID and FORM_NAME, as
+// K_COV and Coverdraft Protection. eSignLBL is the Remote eSign caption, which
+// the filler does not set.
 export const OWNED_VALUE_FIELDS = [
   { identifier: 'FORM_ID', key: 'formId' },
   { identifier: 'FORM_NAME', key: 'formName' },
   { identifier: 'PACK', value: '1of1' },
+  { identifier: 'eSignLBL', value: 'Remote eSign Code:' },
 ];
 
 export const ownedValue = (entry, config) => entry.value ?? (config[entry.key] ?? '').trim();
