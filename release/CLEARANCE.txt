@@ -207,16 +207,16 @@ existing approved runtime. Both are standard library only:
 
 FILE MANIFEST (SHA-256)
 -----------------------
-  2d015f51351f3f20198f332537a99741bab908e0c9912e6ed8413f496137ea28  assets/index-BDA8m4sH.js
+  2dc787d54fd6c0ab1f4dd313102b02904ac2837108e381f0f49ad91e92892b4b  assets/index-BheZVUJB.js
   9b141ec335e29f8d144b62a68a85ac0d809837e79597e1b8a5dda11a60a5b6ad  assets/index-CWWNHpn0.css
   52fadd5b81b6abd1eb665bab0c3749a8ad6a293fcb6ee9d9e0309f29d4f82619  assets/pdf.worker.min-iDqQPrd3.mjs
-  09a00d8570d5eebe830794d26e109a28b4ddcd889d9e30670c37c7ca224ce5f8  assets/pdfExport-yazhpDmA.js
-  3213f5bdd481be0b2158d8410a99c0e108f7802e57be89dfb72e8af8dcb91b56  assets/rebuild-EcY9vsYR.js
+  af7197dc805c3ff5e500ef72fb80a737a98f75502d92aad3a6a4d9140faca2d8  assets/pdfExport-C7g6qond.js
+  a1aa16414074d1eac2302758ea50e64cf139e334fcf515afa4284c5abb6c2199  assets/rebuild-C_1ofe7d.js
   16bf896354cdf857757111b3790650ef0b75a4bf359569a6757eba231d00f10f  dbFields.json
   6caf93f9364ea52dc4cb115e6ef204a7e2a49d893b91275e4d6454230d297d71  HOSTING.txt
-  f5e36fb9ef6dd08ad24d38e2a5983dc6627ba082ba3a14996660836be02deac7  index.html
+  bc968bba29c48d6de78a5636786e1f237dc1e4a6c6b161b1e3caf8884a5d28c2  index.html
   9d0036f07bfe6b6afa8493b373350c1f769d004c927d505f67739c6e79cc8038  README.txt
-  16bd276db602aa7ea0ee816db1cb316205cd9b9b2ba88450f2c8914f80581dd6  rebuild.html
+  c9438bd807627a0c0326be10fd6219d67400d7d7b5e816b082b4c91d829d178b  rebuild.html
   97420cd231e6f86018db9d361af368a3234b1cd148efbedae263dd0451b858a0  sbom.cyclonedx.json
   1d79c3c5ffbf04fede48371a931a50f0b522a63b100451d89bf824a22eae1ada  serve.mjs
   082e509e10f0efe7dd514d79cec377ca6cac58d53b21c88bd41ffccc5dc86393  serve.ps1
