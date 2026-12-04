@@ -208,15 +208,15 @@ existing approved runtime. Both are standard library only:
 FILE MANIFEST (SHA-256)
 -----------------------
   9b141ec335e29f8d144b62a68a85ac0d809837e79597e1b8a5dda11a60a5b6ad  assets/index-CWWNHpn0.css
-  e91e27519157697f87c7df018888af14a7395a889e4c24bd30947a4cae336ff7  assets/index-DY6Vle74.js
+  a5e2f9206f7c50a2c9617287d790849af2be8a656d8e661a9d56ae2bf3dcb78a  assets/index-wx0mZxer.js
   52fadd5b81b6abd1eb665bab0c3749a8ad6a293fcb6ee9d9e0309f29d4f82619  assets/pdf.worker.min-iDqQPrd3.mjs
-  4752c85ee5b3151e1cda188c71d5438fc54d7b9119f065dc39662c52d3f73e49  assets/pdfExport-D20co1dL.js
-  51d9ea4d7da6aef91c388c2aa9fc94e3ef05428b8474d8547bfa3d6c5adb31d6  assets/rebuild-6_ARBvlA.js
+  c59082af06cdc9d551f276786ba188694bfec870942a066a0ce4e85f6a2918c8  assets/pdfExport-BqGZ6bij.js
+  cae610f2e699526a93a927abfcd943b22077e9f7470c66ee486c33a8ea14312d  assets/rebuild-BcPfdpH8.js
   16bf896354cdf857757111b3790650ef0b75a4bf359569a6757eba231d00f10f  dbFields.json
   6caf93f9364ea52dc4cb115e6ef204a7e2a49d893b91275e4d6454230d297d71  HOSTING.txt
-  73f27c0eb11110776dc1a9ed3e4b19c62f446adbc7afab3d123376b834ee3fcf  index.html
+  7cbd7f89e008a0ddff3b9f491de369c302a85c36ef10c5854447ed0a5234636a  index.html
   9d0036f07bfe6b6afa8493b373350c1f769d004c927d505f67739c6e79cc8038  README.txt
-  f4bd87797a9cf9ba24275cac43e027a6478cd658bf6c3dea64fd8d71cb4c7bcd  rebuild.html
+  d548d5e0befa9b901dc9c15d4df66ff78f1661897ab651409476ba537ba81ebc  rebuild.html
   97420cd231e6f86018db9d361af368a3234b1cd148efbedae263dd0451b858a0  sbom.cyclonedx.json
   1d79c3c5ffbf04fede48371a931a50f0b522a63b100451d89bf824a22eae1ada  serve.mjs
   082e509e10f0efe7dd514d79cec377ca6cac58d53b21c88bd41ffccc5dc86393  serve.ps1
