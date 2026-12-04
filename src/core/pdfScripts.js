@@ -112,21 +112,27 @@ export function installDocumentScripts(pdfDoc, scripts) {
 // Main runs from the document's open action, which Acrobat runs once the file
 // has opened, rather than from the end of its own script, see main.js.
 //
-// Whatever the file did on opening before, usually going to page 1, runs after
-// it. Ours from an earlier export is replaced rather than wrapped again.
+// Then the form goes to page 1 at 100%, in place of wherever the file opened
+// before. Any other action the file opened with runs after that. Ours from an
+// earlier export is replaced rather than wrapped again.
 export function installOpenAction(pdfDoc) {
   const { context, catalog } = pdfDoc;
   // An action is a dictionary. Anything else is a destination.
-  const isAction = (obj) => obj !== undefined && context.lookup(obj) instanceof PDFDict;
+  const asAction = (obj) => {
+    const found = obj === undefined ? undefined : context.lookup(obj);
+    return found instanceof PDFDict ? found : undefined;
+  };
 
   let then = catalog.get(OPEN_ACTION);
-  if (isAction(then) && runsMain(context, context.lookup(then))) then = context.lookup(then).get(NEXT);
+  if (asAction(then) && runsMain(context, asAction(then))) then = asAction(then).get(NEXT);
+  if (then !== undefined && !asAction(then)) then = undefined;
+  if (asAction(then) && asAction(then).get(PDFName.of('S')) === PDFName.of('GoTo')) then = asAction(then).get(NEXT);
+
+  const goTo = context.obj({ S: 'GoTo', D: [pdfDoc.getPage(0).ref, PDFName.of('XYZ'), null, null, 1] });
+  if (then) goTo.set(NEXT, then);
 
   const run = context.obj({ S: 'JavaScript', JS: PDFHexString.fromText(OPEN_ACTION_SCRIPT) });
-  if (then) {
-    // A destination on its own is shorthand for going to it.
-    run.set(NEXT, isAction(then) ? then : context.obj({ S: 'GoTo', D: then }));
-  }
+  run.set(NEXT, context.register(goTo));
   catalog.set(OPEN_ACTION, context.register(run));
 }
 

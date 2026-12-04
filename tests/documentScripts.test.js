@@ -383,54 +383,63 @@ describe('the open action that runs Main', () => {
   const openAction = (doc) => doc.context.lookup(doc.catalog.get(PDFName.of('OpenAction')), PDFDict);
   const scriptOf = (doc, action) => decodeScript(doc.context.lookup(action.get(PDFName.of('JS'))));
   const nextOf = (doc, action) => doc.context.lookupMaybe(action.get(PDFName.of('Next')), PDFDict);
-  const goToPage = (doc) => doc.context.obj([doc.getPage(0).ref, PDFName.of('XYZ'), null, null, 1]);
-
-  it('runs Main, then goes where the file used to open', async () => {
-    const doc = await PDFDocument.load(await blankPdf());
-    doc.catalog.set(PDFName.of('OpenAction'), goToPage(doc));
-    installOpenAction(doc);
-
+  const goToPage = (doc, zoom) => doc.context.obj([doc.getPage(0).ref, PDFName.of('XYZ'), null, null, zoom]);
+  // Main, then page 1 at 100%, then whatever follows that.
+  const expectMainThen100 = (doc) => {
     const action = openAction(doc);
     expect(scriptOf(doc, action)).toBe(OPEN_ACTION_SCRIPT);
-    const next = nextOf(doc, action);
-    expect(next.get(PDFName.of('S')).asString()).toBe('/GoTo');
-    expect(next.lookup(PDFName.of('D'))).toBeInstanceOf(PDFArray);
+    const goTo = nextOf(doc, action);
+    expect(goTo.get(PDFName.of('S')).asString()).toBe('/GoTo');
+    const dest = goTo.lookup(PDFName.of('D'), PDFArray);
+    expect(dest.get(0)).toBe(doc.getPage(0).ref);
+    expect(dest.get(1).asString()).toBe('/XYZ');
+    expect(dest.lookup(4).asNumber()).toBe(1);
+    return goTo;
+  };
+
+  it('runs Main, then opens page 1 at 100% in place of the zoom the file had', async () => {
+    const doc = await PDFDocument.load(await blankPdf());
+    doc.catalog.set(PDFName.of('OpenAction'), goToPage(doc, 1.5));
+    installOpenAction(doc);
+    expect(nextOf(doc, expectMainThen100(doc))).toBeUndefined();
   });
 
-  it('keeps an action the file opened with as the one that runs next', async () => {
+  it('replaces a GoTo action the file opened with', async () => {
+    const doc = await PDFDocument.load(await blankPdf());
+    const theirs = doc.context.obj({ S: 'GoTo', D: goToPage(doc, 2) });
+    doc.catalog.set(PDFName.of('OpenAction'), doc.context.register(theirs));
+    installOpenAction(doc);
+    expect(nextOf(doc, expectMainThen100(doc))).toBeUndefined();
+  });
+
+  it('keeps any other action the file opened with, running after the zoom', async () => {
     const doc = await PDFDocument.load(await blankPdf());
     const theirs = doc.context.obj({ S: 'JavaScript', JS: PDFHexString.fromText('theirs();') });
     doc.catalog.set(PDFName.of('OpenAction'), doc.context.register(theirs));
     installOpenAction(doc);
-    expect(scriptOf(doc, nextOf(doc, openAction(doc)))).toBe('theirs();');
+    expect(scriptOf(doc, nextOf(doc, expectMainThen100(doc)))).toBe('theirs();');
   });
 
   it('replaces its own rather than wrapping it, however many times it runs', async () => {
     const doc = await PDFDocument.load(await blankPdf());
-    doc.catalog.set(PDFName.of('OpenAction'), goToPage(doc));
+    doc.catalog.set(PDFName.of('OpenAction'), goToPage(doc, 1.5));
     installOpenAction(doc);
     installOpenAction(doc);
     installOpenAction(doc);
-
-    const next = nextOf(doc, openAction(doc));
-    expect(next.get(PDFName.of('S')).asString()).toBe('/GoTo');
-    expect(nextOf(doc, next)).toBeUndefined();
+    expect(nextOf(doc, expectMainThen100(doc))).toBeUndefined();
   });
 
-  it('just runs Main on a file with no open action', async () => {
+  it('runs Main and opens at 100% on a file with no open action', async () => {
     const doc = await PDFDocument.load(await blankPdf());
     installOpenAction(doc);
-    expect(scriptOf(doc, openAction(doc))).toBe(OPEN_ACTION_SCRIPT);
-    expect(nextOf(doc, openAction(doc))).toBeUndefined();
+    expect(nextOf(doc, expectMainThen100(doc))).toBeUndefined();
   });
 
   it('is written on export, once, over a form exported before', async () => {
     const first = await exportPdf({ originalBytes: await blankPdf(), fields: [] });
     const second = await exportPdf({ originalBytes: first.pdfBytes, fields: [] });
     const doc = await PDFDocument.load(second.pdfBytes);
-    const action = openAction(doc);
-    expect(scriptOf(doc, action)).toBe(OPEN_ACTION_SCRIPT);
-    expect(nextOf(doc, action)).toBeUndefined();
+    expect(nextOf(doc, expectMainThen100(doc))).toBeUndefined();
   });
 });
 
